@@ -1,7 +1,7 @@
 // Firebase Configuration & Initialization
 const firebaseConfig = {
     apiKey: "AIzaSyAcGK0qUTeYvBMcxR3pL2IVaq34KXIuuUk",
-    authDomain: "sera-top-up-a2d73.firebaseapp.com",
+    authDomain: "seratopup-eta.vercel.app",
     projectId: "sera-top-up-a2d73",
     storageBucket: "sera-top-up-a2d73.firebasestorage.app",
     messagingSenderId: "900869739046",
