@@ -754,3 +754,38 @@ function closeToast() {
     const modal = document.getElementById('toast-modal');
     if(modal) modal.classList.add('hidden'); 
 }
+// ===== Google লগইন =====
+function loginWithGoogle() {
+    if (!cloudReady) {
+        showToast('অপেক্ষা করুন', 'একটু পরে আবার চাপুন।', 'error');
+        return;
+    }
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    firebase.auth().signInWithPopup(provider).then(result => {
+        const email = result.user.email.toLowerCase();
+        if (!usersStore[email]) {
+            usersStore[email] = {
+                name: result.user.displayName || email.split('@')[0],
+                email: email,
+                userId: Math.floor(100000 + Math.random() * 900000).toString(),
+                balance: 0,
+                isBlocked: false
+            };
+        }
+        currentUser = usersStore[email];
+        saveUserDataLocally();
+        saveStoreDataToCloud();
+        checkProfileState();
+        updateCheckoutButtonState();
+        navTo('profile', true);
+    }).catch(err => {
+        console.error(err);
+        showToast('লগইন ব্যর্থ', err.code || 'আবার চেষ্টা করুন।', 'error');
+    });
+}
+
+const oldLoginForm = document.querySelector('form[onsubmit="handleManualLogin(event)"]');
+if (oldLoginForm) {
+    oldLoginForm.outerHTML = '<button type="button" onclick="loginWithGoogle()" class="w-full py-3 rounded-xl border border-gray-300 bg-white font-bold text-sm text-gray-800">Continue with Google</button>';
+}
