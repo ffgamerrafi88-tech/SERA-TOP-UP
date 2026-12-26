@@ -1,4 +1,4 @@
-// ===== SERA TOP UP — Pro UI Theme (No external brand clone) =====
+// ===== SERA TOP UP — App-Style Pro Theme (Original Palette, No Clone) =====
 (function () {
     const fontLink = document.createElement('link');
     fontLink.rel = 'stylesheet';
@@ -6,64 +6,90 @@
     document.head.appendChild(fontLink);
 
     const style = document.createElement('style');
-    style.id = 'sera-pro-theme';
+    style.id = 'sera-app-theme';
     style.textContent = `
         :root {
-            --sera-bg: #f4f6f8;
-            --sera-surface: #ffffff;
-            --sera-ink: #0f172a;
-            --sera-muted: #64748b;
-            --sera-line: #e2e8f0;
-            --sera-accent: #0f766e;
-            --sera-accent-2: #059669;
-            --sera-ring: rgba(15, 118, 110, 0.16);
+            --brand-dark: #0f172a;
+            --brand-teal: #0f766e;
+            --brand-emerald: #059669;
+            --surface-bg: #f3f6f8;
+            --surface-card: #ffffff;
+            --surface-line: #e2e8f0;
+            --text-main: #0f172a;
+            --text-sub: #64748b;
         }
 
         body {
-            background: var(--sera-bg) !important;
-            color: var(--sera-ink);
+            background: var(--surface-bg) !important;
+            color: var(--text-main);
             font-family: 'Inter', 'Hind Siliguri', sans-serif !important;
-            -webkit-font-smoothing: antialiased;
+            padding-bottom: 84px;
         }
 
         header {
-            background: rgba(255, 255, 255, 0.92) !important;
-            backdrop-filter: blur(14px);
-            border-bottom: 1px solid var(--sera-line) !important;
-            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04) !important;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            background: rgba(255, 255, 255, 0.95) !important;
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--surface-line) !important;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05) !important;
         }
 
         #home-banner-container {
-            background: linear-gradient(135deg, #0f172a 0%, #134e4a 58%, #0f766e 100%) !important;
+            background: linear-gradient(135deg, #0f172a 0%, #115e59 60%, #0d9488 100%) !important;
             border-radius: 20px !important;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16) !important;
+            min-height: 168px;
+            box-shadow: 0 14px 30px rgba(15, 23, 42, 0.16) !important;
             overflow: hidden;
         }
 
-        main .bg-white {
-            border-radius: 18px !important;
-            border: 1px solid var(--sera-line) !important;
-            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04) !important;
+        #ff-categories-grid,
+        #special-offers-grid,
+        #others-categories-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 0.65rem !important;
         }
 
         #ff-categories-grid > div,
         #special-offers-grid > div,
         #others-categories-grid > div {
-            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+            padding: 0.45rem !important;
+            border-radius: 16px !important;
+            border: 1px solid var(--surface-line) !important;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04) !important;
         }
 
-        #ff-categories-grid > div:hover,
-        #special-offers-grid > div:hover,
-        #others-categories-grid > div:hover {
-            transform: translateY(-3px);
-            border-color: #99f6e4 !important;
-            box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08) !important;
+        #ff-categories-grid h4,
+        #special-offers-grid h4,
+        #others-categories-grid h4 {
+            font-size: 0.72rem !important;
+            line-height: 1.25 !important;
         }
 
-        #view-home img:not(#home-banner-img),
-        #detail-category-img {
+        #package-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 0.65rem !important;
+        }
+
+        #package-grid > div {
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            padding: 0.8rem 0.9rem !important;
             border-radius: 14px !important;
+            background: #ffffff !important;
+        }
+
+        #package-grid > div span:last-child {
+            margin-top: 0 !important;
+            white-space: nowrap;
+        }
+
+        main .bg-white {
+            border-radius: 18px !important;
+            border: 1px solid var(--surface-line) !important;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04) !important;
         }
 
         main input:not([type="checkbox"]),
@@ -72,49 +98,62 @@
             background: #f8fafc !important;
             border: 1.5px solid #cbd5e1 !important;
             border-radius: 12px !important;
-            padding: 0.78rem 0.95rem !important;
-            font-size: 0.92rem !important;
-            color: var(--sera-ink) !important;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+            padding: 0.8rem 0.95rem !important;
+            color: var(--text-main) !important;
         }
 
         main input:focus,
         main select:focus,
         main textarea:focus {
             background: #ffffff !important;
-            border-color: var(--sera-accent) !important;
-            box-shadow: 0 0 0 4px var(--sera-ring) !important;
+            border-color: var(--brand-teal) !important;
+            box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.14) !important;
             outline: none !important;
-        }
-
-        #package-grid > div {
-            border-radius: 14px !important;
-            transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
-        }
-
-        #package-grid > div:active,
-        main button:active {
-            transform: scale(0.98);
         }
 
         button.bg-brand-500,
         button.bg-brand-600,
         #checkout-action-btn {
-            background: linear-gradient(135deg, var(--sera-accent), var(--sera-accent-2)) !important;
+            background: linear-gradient(135deg, var(--brand-teal), var(--brand-emerald)) !important;
             border-radius: 12px !important;
             box-shadow: 0 8px 20px rgba(15, 118, 110, 0.22) !important;
         }
 
+        #orders-list-container > div {
+            border-left: 4px solid var(--brand-teal) !important;
+        }
+
+        footer .bg-slate-900 {
+            background: linear-gradient(180deg, #0b132b 0%, #0f172a 100%) !important;
+            border-radius: 22px !important;
+        }
+
         nav.fixed,
         body > nav {
-            background: rgba(255, 255, 255, 0.96) !important;
-            backdrop-filter: blur(12px);
-            border-top: 1px solid var(--sera-line) !important;
-            box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.06) !important;
+            background: rgba(255, 255, 255, 0.98) !important;
+            border-top: 1px solid var(--surface-line) !important;
+            box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.08) !important;
             padding-bottom: env(safe-area-inset-bottom);
         }
 
-        .sera-google-avatar {
+        #sera-floating-support {
+            position: fixed;
+            right: 16px;
+            bottom: 84px;
+            z-index: 45;
+            width: 52px;
+            height: 52px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, var(--brand-teal), var(--brand-emerald));
+            color: #fff;
+            box-shadow: 0 10px 24px rgba(15, 118, 110, 0.35);
+            text-decoration: none;
+        }
+
+        .sera-g-avatar {
             width: 100%;
             height: 100%;
             border-radius: 9999px;
@@ -128,25 +167,35 @@
             object-fit: cover;
             margin: 0 auto 10px;
             display: block;
-            border: 3px solid #ffffff;
+            border: 3px solid #fff;
             box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
         }
     `;
     document.head.appendChild(style);
 
+    if (!document.getElementById('sera-floating-support')) {
+        const fab = document.createElement('a');
+        fab.id = 'sera-floating-support';
+        fab.href = 'https://t.me/amartopup';
+        fab.target = '_blank';
+        fab.rel = 'noopener';
+        fab.title = 'Support';
+        fab.innerHTML = '<i class="fa-solid fa-headset text-xl"></i>';
+        document.body.appendChild(fab);
+    }
+
     function applyGooglePhoto(user) {
-        document.querySelectorAll('.sera-google-avatar, #sera-profile-photo').forEach(el => el.remove());
+        document.querySelectorAll('.sera-g-avatar, #sera-profile-photo').forEach(el => el.remove());
         const avatarText = document.getElementById('user-avatar-text');
         if (avatarText) avatarText.style.display = '';
-
         if (!user || !user.photoURL) return;
 
         const headerAvatar = document.getElementById('user-header-avatar');
         if (headerAvatar && avatarText) {
             const img = document.createElement('img');
-            img.className = 'sera-google-avatar';
+            img.className = 'sera-g-avatar';
             img.referrerPolicy = 'no-referrer';
-            img.alt = user.displayName || 'Profile';
+            img.alt = user.displayName || 'User';
             img.src = user.photoURL;
             img.onload = () => { avatarText.style.display = 'none'; };
             img.onerror = () => img.remove();
@@ -158,7 +207,7 @@
             const big = document.createElement('img');
             big.id = 'sera-profile-photo';
             big.referrerPolicy = 'no-referrer';
-            big.alt = user.displayName || 'Profile';
+            big.alt = user.displayName || 'User';
             big.src = user.photoURL;
             big.onerror = () => big.remove();
             profileBox.prepend(big);
