@@ -789,3 +789,50 @@ const oldLoginForm = document.querySelector('form[onsubmit="handleManualLogin(ev
 if (oldLoginForm) {
     oldLoginForm.outerHTML = '<button type="button" onclick="loginWithGoogle()" class="w-full py-3 rounded-xl border border-gray-300 bg-white font-bold text-sm text-gray-800">Continue with Google</button>';
 }
+// ===== Firebase key ফিক্স =====
+function fixKeys(obj, decode) {
+    if (!obj || typeof obj !== 'object') return obj;
+    const out = Array.isArray(obj) ? [] : {};
+    Object.keys(obj).forEach(k => {
+        if (k === 'pass') return;
+        const key = decode
+            ? k.replace(/%([0-9A-F]{2})/g, (m, h) => String.fromCharCode(parseInt(h, 16)))
+            : k.replace(/[%.#$\/\[\]]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+        out[key] = fixKeys(obj[k], decode);
+    });
+    return out;
+}
+
+function saveStoreDataToCloud() {
+    localStorage.setItem('sera_topup_packages', JSON.stringify(PackagesData));
+    localStorage.setItem('sera_topup_payments', JSON.stringify(PaymentNumbers));
+    localStorage.setItem('sera_topup_branding', JSON.stringify(SiteBranding));
+    localStorage.setItem('sera_topup_orders', JSON.stringify(ordersList));
+    localStorage.setItem('sera_topup_users', JSON.stringify(usersStore));
+    if (!cloudReady) return;
+    const data = JSON.parse(JSON.stringify({ packages: PackagesData, payments: PaymentNumbers, branding: SiteBranding, users: usersStore, orders: ordersList }));
+    db.ref('storeData').set(fixKeys(data, false)).catch(err => console.error(err));
+}
+
+function initFirebaseRealtimeSync() {
+    db.ref('storeData').on('value', snapshot => {
+        cloudReady = true;
+        const data = fixKeys(snapshot.val(), true);
+        if (!data) return;
+        if (data.packages) PackagesData = data.packages;
+        if (data.payments) PaymentNumbers = data.payments;
+        if (data.branding) SiteBranding = data.branding;
+        if (data.users) usersStore = data.users;
+        if (data.orders) ordersList = data.orders;
+        applyBranding();
+        renderHomeCategories();
+        renderOrdersList();
+        checkProfileState();
+        const admin = document.getElementById('view-admin');
+        if (admin && !admin.classList.contains('hidden')) {
+            renderAdminUsersList();
+            renderAdminOrdersList();
+            renderAdminCategories();
+        }
+    }, err => console.error(err));
+}
