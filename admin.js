@@ -301,3 +301,39 @@ function adminDeletePkg(catKey, idx) {
         renderAdminCategories(); 
     }
 }
+// ===== সার্চ রেজাল্টে Add Money / Block বাটন =====
+const baseSearchUser = adminSearchUser;
+adminSearchUser = function () {
+    baseSearchUser();
+    const input = document.getElementById('adm-user-search-input').value.trim().toLowerCase();
+    const email = Object.keys(usersStore).find(k =>
+        k.toLowerCase() === input || String(usersStore[k].userId) === input);
+    if (!email) return;
+
+    const row = document.createElement('div');
+    row.className = 'flex gap-2 mt-3 text-xs';
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'bg-blue-600 text-white px-3 py-1.5 rounded font-bold';
+    addBtn.textContent = '+ Add Money';
+    addBtn.onclick = () => adminAddBal(email);
+
+    const blockBtn = document.createElement('button');
+    const blocked = usersStore[email].isBlocked;
+    blockBtn.className = (blocked ? 'bg-emerald-600' : 'bg-red-600') + ' text-white px-3 py-1.5 rounded font-bold';
+    blockBtn.textContent = blocked ? 'Unblock' : 'Block';
+    blockBtn.onclick = () => adminToggleBlockUser(email);
+
+    row.append(addBtn, blockBtn);
+    document.getElementById('adm-user-search-result').append(row);
+};
+
+// বাটন চাপার পর কার্ডটা আপডেট হবে
+['adminAddBal', 'adminToggleBlockUser'].forEach(name => {
+    const base = window[name];
+    window[name] = function (email) {
+        base(email);
+        const box = document.getElementById('adm-user-search-result');
+        if (!box.classList.contains('hidden')) adminSearchUser();
+    };
+});
