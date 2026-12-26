@@ -123,14 +123,33 @@ window.onload = function() {
     };
 };
 
+// Firebase key-তে "." রাখা যায় না, তাই "," দিয়ে বদলানো হয়
+let cloudReady = false;
+function usersToCloud(users) {
+    const out = {};
+    Object.keys(users || {}).forEach(k => {
+        const u = Object.assign({}, users[k]);
+        delete u.pass;
+        out[k.replace(/\./g, ',')] = u;
+    });
+    return out;
+}
+function usersFromCloud(users) {
+    const out = {};
+    Object.keys(users || {}).forEach(k => { out[k.replace(/,/g, '.')] = users[k]; });
+    return out;
+}
+
 function initFirebaseRealtimeSync() {
     db.ref('storeData').on('value', (snapshot) => {
+        cloudReady = true;
         const data = snapshot.val();
         if (data) {
             if (data.packages) PackagesData = data.packages;
             if (data.payments) PaymentNumbers = data.payments;
             if (data.branding) SiteBranding = data.branding;
-            if (data.users) usersStore = data.users;
+            if (data.users) usersStore = usersFromCloud(data.users);
+            if (currentUser && usersStore[currentUser.email]) currentUser = usersStore[currentUser.email];
             if (data.orders) ordersList = data.orders;
 
             localStorage.setItem('sera_topup_packages', JSON.stringify(PackagesData));
@@ -150,7 +169,7 @@ function initFirebaseRealtimeSync() {
             }
         }
     }, (error) => {
-        console.log("Using local offline storage mode.");
+        console.error("Firebase read failed:", error);
     });
 }
 
@@ -161,13 +180,14 @@ function saveStoreDataToCloud() {
     localStorage.setItem('sera_topup_orders', JSON.stringify(ordersList));
     localStorage.setItem('sera_topup_users', JSON.stringify(usersStore));
 
+    if (!cloudReady) return; // ক্লাউড লোডের আগে লিখলে পুরনো ডাটা মুছে যেতে পারে
     db.ref('storeData').set({
         packages: PackagesData,
         payments: PaymentNumbers,
         branding: SiteBranding,
-        users: usersStore,
+        users: usersToCloud(usersStore),
         orders: ordersList
-    }).catch(err => console.log("Cloud sync pending"));
+    }).catch(err => console.error("Cloud save failed:", err));
 }
 
 function renderFooter(viewName) {
@@ -561,22 +581,17 @@ function submitAddMoneyRequest() {
         return;
     }
 
-    currentUser.balance = Number(currentUser.balance || 0) + addAmount;
-    if(usersStore[currentUser.email]) {
-        usersStore[currentUser.email].balance = currentUser.balance;
-    }
-    saveStoreDataToCloud();
-    checkProfileState();
-
-    const msg = `💰 *ওয়ালেট অ্যাড মানি সফল!*\n\n👤 *User ID:* ${currentUser.userId} (${currentUser.email})\n💵 *Added Amount:* ৳${addAmount}\n🔑 *TrxID:* \`${trxid}\``;
-    fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage?chat_id=${TELEGRAM_CHAT_ID}&text=${encodeURIComponent(msg)}&parse_mode=Markdown`).catch(()=>{});
-
-    amountInputEl.value = '';
-    trxInputEl.value = '';
-    showToast('সফল!', `আপনার ওয়ালেটে সফলভাবে ৳${addAmount} যোগ করা হয়েছে।`, 'success');
-    navTo('profile', true);
+    // যাচাই ছাড়া ব্যালেন্স যোগ হবে না: অ্যাডমিন পেমেন্ট মিলিয়ে ব্যালেন্স দেবেন
+    const msg = `অ্যাড মানি রিকোয়েস্ট (যাচাই করুন)\nUser: ${currentUser.userId} (${currentUser.email})\nAmount: ৳${addAmount}\n${selectedAddMoneyMethod} TrxID: ${trxid}`;
+    fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage?chat_id=${TELEGRAM_CHAT_ID}&text=${encodeURIComponent(msg)}`)
+        .then(r => {
+            if (!r.ok) throw new Error('send failed');
+            amountInputEl.value = '';
+            trxInputEl.value = '';
+            showToast('রিকোয়েস্ট জমা হয়েছে', 'পেমেন্ট যাচাই করে ব্যালেন্স যোগ করা হবে।', 'success');
+        })
+        .catch(() => showToast('ব্যর্থ', 'রিকোয়েস্ট পাঠানো যায়নি, আবার চেষ্টা করুন।', 'error'));
 }
-
 function renderOrdersList() {
     const container = document.getElementById('orders-list-container');
     const badgeEl = document.getElementById('orders-count-badge');
@@ -598,27 +613,35 @@ function renderOrdersList() {
     container.innerHTML = html;
 }
 
-function handleManualLogin(e) {
+async function handleManualLogin(e) {
     e.preventDefault();
     const emailEl = document.getElementById('login-email');
     const passEl = document.getElementById('login-pass');
     if(!emailEl || !passEl) return;
-
     const email = emailEl.value.trim().toLowerCase();
     const pass = passEl.value;
+    if (!cloudReady) {
+        showToast('অপেক্ষা করুন', 'সার্ভারের সাথে সংযোগ হচ্ছে, একটু পরে চেষ্টা করুন।', 'error');
+        return;
+    }
+    try {
+        try {
+            await firebase.auth().createUserWithEmailAndPassword(email, pass);
+        } catch (err) {
+            if (err.code !== 'auth/email-already-in-use') throw err;
+            await firebase.auth().signInWithEmailAndPassword(email, pass);
+        }
+    } catch (err) {
+        console.error(err);
+        showToast('লগইন ব্যর্থ', 'ইমেইল/পাসওয়ার্ড ঠিক আছে কি না দেখুন (পাসওয়ার্ড কমপক্ষে ৬ অক্ষর)।', 'error');
+        return;
+    }
     let name = email.split('@')[0];
     name = name.charAt(0).toUpperCase() + name.slice(1);
-
-    if (usersStore[email]) {
-        if (usersStore[email].pass !== pass) {
-            showToast('লগইন ব্যর্থ', 'পাসওয়ার্ড সঠিক নয়।', 'error');
-            return;
-        }
-    } else {
+    if (!usersStore[email]) {
         const randomUserId = Math.floor(100000 + Math.random() * 900000).toString();
-        usersStore[email] = { name: name, email: email, pass: pass, userId: randomUserId, balance: 0, isBlocked: false };
+        usersStore[email] = { name: name, email: email, userId: randomUserId, balance: 0, isBlocked: false };
     }
-
     currentUser = usersStore[email];
     saveUserDataLocally();
     saveStoreDataToCloud();
@@ -627,7 +650,6 @@ function handleManualLogin(e) {
     showToast('লগইন সফল!', `স্বাগতম ${name}!`, 'success');
     navTo('profile', true);
 }
-
 function promptLogoutConfirmation() {
     const modal = document.getElementById('logout-confirm-modal');
     if(modal) modal.classList.remove('hidden');
@@ -642,6 +664,7 @@ function confirmLogout() {
     closeLogoutModal();
     currentUser = null;
     localStorage.removeItem('sera_topup_user');
+    firebase.auth().signOut();
     checkProfileState();
     updateCheckoutButtonState();
     showToast('লগআউট', 'সফলভাবে লগআউট করা হয়েছে।', 'info');
