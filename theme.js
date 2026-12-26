@@ -1,6 +1,6 @@
 // ===== SERA TOP UP ডিজাইন v3 (index.html থেকে লাইনটা মুছলে আগের ডিজাইন ফিরবে) =====
 (function () {
-tailwind.config = { theme: { extend: { colors: { brand: { 50:'#f0fdfa',100:'#ccfbf1',200:'#99f6e4',400:'#2dd4bf',500:'#0d9488',600:'#0f766e',700:'#115e59' } }, fontFamily: { sans: ['Inter','Hind Siliguri','sans-serif'] } } } };
+tailwind.config = { theme: { extend: { colors: { brand: { 50:'#f0fdfa',100:'#ccfbf1',200:'#99f6e4',400:'#2dd4bf',500:'#0d9488',600:'#0f766e',700:'#115e59' } }, fontFamily: { sans: ['Noto Sans Bengali','Inter','Hind Siliguri','sans-serif'] } } } };
 
 const css = document.createElement('style');
 css.textContent = `
@@ -35,6 +35,7 @@ main input{border-radius:12px!important;border:1.5px solid #99f6e4!important}
 `;
 document.head.appendChild(css);
 
+const ic = n => `<span class="sx-ic"><i class="fa-solid fa-${n}"></i></span>`;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const mine = () => currentUser ? ordersList.filter(o => String(o.userEmail).toLowerCase() === currentUser.email.toLowerCase()) : [];
 const photo = () => { const u = firebase.auth().currentUser; return u && u.photoURL; };
@@ -47,13 +48,15 @@ renderOrdersList = function () {
     const box = document.getElementById('orders-list-container');
     if (!box || !mine().length) return;
     box.innerHTML = mine().map(o => {
-        const color = o.status === 'Completed' ? '#dcfce7;color:#15803d' : o.status === 'Cancelled' ? '#fee2e2;color:#b91c1c' : '#fef3c7;color:#b45309';
-        return `<div class="sx" style="margin-bottom:14px">
-        <div class="sx-row" style="border-bottom:1px solid #eee"><b style="font-size:17px">Order #${esc(o.serial)}</b><span class="sx-pill" style="background:${color}">${esc(o.status)}</span></div>
-        <div class="sx-row">তারিখ<b>${esc(o.date)}</b></div>
-        <div class="sx-row">প্যাকেজ<b>${esc(o.package)}</b></div>
-        <div class="sx-row">দাম<b>৳${esc(o.price)}</b></div>
-        <div class="sx-row">Player ID<b>${esc(o.playerId)}</b></div></div>`;
+        const color = o.status === 'Completed' ? ['#dcfce7;color:#15803d','check'] : o.status === 'Cancelled' ? ['#fee2e2;color:#b91c1c','xmark'] : ['#fef3c7;color:#b45309','clock'];
+        const d = String(o.date).match(/^(\d+)\/(\d+)\/(\d+),?\s*(.*)$/); // মাস/দিন/বছর -> দিন-মাস-বছর
+        const date = d ? `${d[2].padStart(2,'0')}-${d[1].padStart(2,'0')}-${d[3]}` : o.date;
+        const time = d ? d[4] : '';
+        const line = (i, label, value) => `<div class="sx-line">${ic(i)}<span>${label}</span><b>${esc(value)}</b></div>`;
+        return `<div class="sx sx-order">
+        <div class="sx-head">${ic('cube')}<b>Order #${esc(o.serial)}</b><span class="sx-pill" style="background:${color[0]}"><i class="fa-solid fa-${color[1]}"></i> ${esc(o.status)}</span></div>
+        <div class="sx-head sx-date">${ic('calendar-days')}<div><small>Order Date</small><b>${esc(date)}</b><small>${esc(time)}</small></div></div>
+        ${line('box','Package',o.package)}${line('credit-card','Total Price','৳' + o.price)}${line('user','Player ID',o.playerId)}</div>`;
     }).join('');
 };
 
@@ -76,21 +79,22 @@ function drawProfile() {
         area.appendChild(card);
     }
     const spend = mine().filter(o => o.status !== 'Cancelled').reduce((s, o) => s + Number(o.price), 0);
-    const ranks = [['Bronze',0],['Silver',101],['Gold',1001],['Diamond',5001]];
-    const rank = ranks.filter(r => spend >= r[1]).pop()[0];
-    const tile = (label, value) => `<div class="sx"><small style="color:#6b7280">${label}</small><br><b style="font-size:19px">${value}</b></div>`;
+    const tile = (i, label, value) => `<div class="sx">${ic(i)}<div><small>${label}</small><br><b style="font-size:17px">${value}</b></div></div>`;
+    const info = (i, label, value) => `<div class="sx-info">${ic(i)}<div><small>${label}</small><b>${esc(value)}</b></div></div>`;
+    const user = firebase.auth().currentUser;
     card.innerHTML = `
     <div class="sx" style="text-align:center">
         <div class="sx-av">${photo() ? img() : esc(currentUser.name[0])}</div>
         <b style="font-size:24px">${esc(currentUser.name)}</b>
-        <div style="color:#6b7280">${esc(currentUser.email)}<br>User ID: ${esc(currentUser.userId)}</div>
-        <div class="sx" style="margin-top:14px;text-align:left"><small>Wallet Balance</small><div style="font-size:34px;font-weight:700">৳ ${esc(currentUser.balance || 0)}</div>
+        <div style="color:#6b7280"><i class="fa-solid fa-circle-check" style="color:#0d9488"></i> Verified Account</div>
+        <div class="sx" style="margin-top:14px;text-align:left"><small>Wallet Balance</small><div style="font-size:32px;font-weight:700;white-space:nowrap">৳ ${esc(currentUser.balance || 0)}</div>
         <button class="sx-btn" onclick="navTo('addmoney',true)">Add Money</button></div>
     </div>
-    <div class="sx-grid" style="margin:12px 0">${tile('মোট অর্ডার', mine().length)}${tile('মোট খরচ', '৳' + spend)}${tile('র‍্যাংক', rank)}${tile('ব্যালেন্স', '৳' + esc(currentUser.balance || 0))}</div>
-    <div class="sx"><b style="font-size:18px">র‍্যাংক যাত্রা</b>${ranks.map(r => `<div class="sx-row"><span>${r[0]} (৳${r[1]}+)</span><b>${spend >= r[1] ? '✅' : '🔒'}</b></div>`).join('')}</div>
-    <div class="sx" style="margin-top:12px"><button class="sx-btn" onclick="navTo('orders',true)">My Orders</button>
-    <button class="sx-btn" style="margin-top:10px;background:#dc2626" onclick="promptLogoutConfirmation()">Logout</button></div>`;
+    <div class="sx-grid" style="margin:12px 0">${tile('clipboard-list','ORDERS', mine().length)}${tile('sack-dollar','TOTAL SPEND','৳' + spend)}<div style="grid-column:1/-1">${tile('wallet','BALANCE','৳' + esc(currentUser.balance || 0))}</div></div>
+    <div class="sx"><div class="sx-kicker">ACCOUNT</div><b style="font-size:20px">User Information</b>
+    ${info('user','NAME', currentUser.name)}${info('phone','PHONE', (user && user.phoneNumber) || 'Not added')}${info('envelope','EMAIL', currentUser.email)}${info('id-card','USER ID', currentUser.userId)}</div>
+    <div class="sx" style="margin-top:12px"><button class="sx-btn" onclick="navTo('orders',true)"><i class="fa-solid fa-box"></i> My Orders</button>
+    <button class="sx-btn" style="margin-top:10px" onclick="navTo('home',true)"><i class="fa-solid fa-bag-shopping"></i> Order Now</button></div>`;
 }
 const baseProfile = checkProfileState;
 checkProfileState = function () { baseProfile(); drawProfile(); };
@@ -102,7 +106,7 @@ font.rel = 'stylesheet';
 font.href = 'https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap';
 document.head.appendChild(font);
 css.textContent += `
-body,button,input,select,textarea,h1,h2,h3,h4{font-family:'Inter','Hind Siliguri',sans-serif!important}
+body,button,input,select,textarea,h1,h2,h3,h4{font-family:'Noto Sans Bengali','Inter','Hind Siliguri',sans-serif!important}
 .sx-notice{display:flex;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;margin-bottom:12px}
 .sx-notice b{background:#0f766e;color:#fff;padding:12px 14px;font-size:13px;z-index:1}
 .sx-notice span{white-space:nowrap;animation:sx-run 16s linear infinite;font-size:13px}
@@ -122,8 +126,8 @@ if (home) home.insertAdjacentHTML('afterbegin', '<div class="sx-notice"><b>NOTIC
 
 const add = document.getElementById('view-addmoney');
 if (add) {
-    add.insertAdjacentHTML('afterbegin', '<div class="sx-hero"><small>⚡ WALLET RECHARGE</small><h2>Add Money</h2><p>ওয়ালেটে টাকা রাখুন, দ্রুত অর্ডার করুন।</p></div>');
-    add.insertAdjacentHTML('beforeend', '<div class="sx sx-trust"><div>⚡<br><b>দ্রুত</b></div><div>🔒<br><b>যাচাই করে যোগ</b></div><div>🎧<br><b>সাপোর্ট</b></div></div>');
+    add.insertAdjacentHTML('afterbegin', '<div class="sx-hero"><small><i class="fa-solid fa-bolt"></i> INSTANT &amp; SECURE</small><h2>Add Money</h2><p>ওয়ালেটে টাকা রাখুন, দ্রুত অর্ডার করুন।</p></div>');
+    add.insertAdjacentHTML('beforeend', '<div class="sx sx-trust"><div><span class="sx-ic"><i class="fa-solid fa-bolt"></i></span><br><b>দ্রুত</b></div><div><span class="sx-ic"><i class="fa-solid fa-lock"></i></span><br><b>যাচাই করে যোগ</b></div><div><span class="sx-ic"><i class="fa-solid fa-headset"></i></span><br><b>সাপোর্ট</b></div></div>');
 }
 
 // নিচের মেনু: মাঝে Add Money, পাশে Support
@@ -149,10 +153,64 @@ if (avatar) avatar.addEventListener('click', e => {
     e.stopImmediatePropagation();
     e.preventDefault();
     drawer.innerHTML = `<div><b style="font-size:20px">Hi, ${esc(currentUser.name)}</b><br><small>${esc(currentUser.email)}</small>
-        <button onclick="navTo('profile',true)">👤 My Account</button>
-        <button onclick="navTo('orders',true)">📦 My Orders</button>
-        <button onclick="navTo('addmoney',true)">💳 Add Money</button>
-        <button onclick="promptLogoutConfirmation()">⏻ Logout</button></div>`;
+        <button onclick="navTo('profile',true)">${ic('user')} My Account</button>
+        <button onclick="navTo('orders',true)">${ic('box')} My Orders</button>
+        <button onclick="navTo('addmoney',true)">${ic('wallet')} Add Money</button>
+        <button onclick="promptLogoutConfirmation()">${ic('power-off')} Logout</button></div>`;
     drawer.style.display = 'block';
 }, true);
+
+// ===== v4: ৳ চিহ্ন, ব্যালেন্স, প্যাকেজ, ফুটার, লগইন =====
+const taka = document.createElement('link');
+taka.rel = 'stylesheet';
+taka.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@500;700&text=%E0%A7%B3';
+document.head.appendChild(taka);
+css.textContent += `
+header span,header div{font-family:'Noto Sans Bengali','Inter','Hind Siliguri',sans-serif}
+#header-wallet-balance{white-space:nowrap}
+header p{font-size:10px!important;line-height:1.4}
+#view-details>div{padding:12px!important}
+#package-grid{gap:8px}
+#package-grid>div{min-width:0;gap:5px!important;min-height:56px;padding:8px 6px!important}
+#package-grid>div:before{width:14px!important;height:14px!important}
+#package-grid>div span{font-size:12px!important;line-height:1.3;min-width:0}
+#package-grid>div span:last-child{font-size:11.5px!important;flex:none}
+.sx-ic{display:inline-flex;flex:none;align-items:center;justify-content:center;width:38px;height:38px;border-radius:12px;background:#f0fdfa;color:#0f766e}
+.sx-order{margin-bottom:14px;font-size:14px}
+.sx-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sx-head .sx-pill{margin-left:auto;white-space:nowrap}
+.sx-date{border-bottom:1px solid #e2e8f0;padding-bottom:12px}
+.sx-date small{display:block;color:#6b7280;font-size:11px}
+.sx-line{display:flex;align-items:center;gap:10px;padding:4px 0;color:#6b7280}
+.sx-line b{margin-left:auto;color:#111827;text-align:right;word-break:break-word;min-width:0}
+.sx-grid .sx{display:flex;align-items:center;gap:8px;padding:12px}
+.sx-grid small{color:#6b7280;font-size:11px}
+.sx-kicker{color:#0f766e;font-weight:700;letter-spacing:2px;font-size:12px}
+.sx-info{display:flex;align-items:center;gap:14px;margin-top:12px;padding:14px;border-radius:16px;box-shadow:0 4px 14px rgba(15,23,42,.08)}
+.sx-info small{display:block;color:#64748b}
+.sx-info b{word-break:break-all}
+#sx-drawer button .sx-ic{margin-right:10px}
+.sx-login{animation:sx-in .35s ease}
+@keyframes sx-in{from{opacity:0;transform:translateY(14px)}}
+.sx-google{display:flex;align-items:center;gap:14px;width:100%;padding:12px;border:1.5px solid #99f6e4;border-radius:16px;background:#fff;text-align:left;margin:14px 0}
+`;
+
+// ফুটারের লেখা সাদা
+css.textContent += 'footer p,footer span,footer a,footer div{color:#fff!important}';
+
+// লগইন পেজ
+const gbtn = document.querySelector('button[onclick="loginWithGoogle()"]');
+if (gbtn) {
+    const wrap = gbtn.parentElement;
+    [...wrap.children].forEach(c => c.style.display = 'none');
+    wrap.insertAdjacentHTML('beforeend', `<div class="sx-login">
+    <div class="sx-kicker">SECURE ACCOUNT ACCESS</div>
+    <div style="font-size:34px;font-weight:800;line-height:1.15;margin:8px 0">Welcome<br><span style="color:#0f766e">Back</span></div>
+    <div style="color:#64748b">Fast, secure and simple access to your account.</div>
+    <div class="sx-info">${ic('shield-halved')}<div><b>Sign in to continue</b><small>Access your account securely</small></div></div>
+    <button type="button" class="sx-google" onclick="loginWithGoogle()">
+    <svg width="30" height="30" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.800 2.4 30.300 0 24 0 14.600 0 6.500 5.4 2.600 13.200l7.900 6.200C12.400 13.700 17.700 9.5 24 9.500z"/><path fill="#4285F4" d="M47 24.5c0-1.600-.100-3.100-.4-4.500H24v9h13c-.6 3-2.300 5.500-4.800 7.200l7.700 6C44.400 38 47 31.900 47 24.500z"/><path fill="#FBBC05" d="M10.500 28.600c-.5-1.400-.8-3-.8-4.600s.3-3.200.8-4.600l-7.900-6.200C1 16.500 0 20.100 0 24s1 7.5 2.600 10.800z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.2-13.500-9.900l-7.900 6.200C6.500 42.600 14.600 48 24 48z"/></svg>
+    <div><b>Continue with Google</b><br><small style="color:#64748b">Quick and secure sign in</small></div><i class="fa-solid fa-arrow-right" style="margin-left:auto;color:#0f766e"></i></button>
+    <div class="sx-trust" style="margin-top:8px"><div>${ic('bolt')}<br><b>Fast</b></div><div>${ic('check')}<br><b>Secure</b></div><div>${ic('heart')}<br><b>Trusted</b></div></div></div>`);
+}
 })();
