@@ -278,4 +278,22 @@ if (uid && nameBtn) {
         if (uid.value !== asked) reset();
     };
 }
+
+// ===== ওয়ালেট পিল: আউটলাইন আইকন, + ছাড়া, সংখ্যার পাশেই ৳ =====
+const money = document.getElementById('header-wallet-balance');
+if (money) {
+    const pill = money.parentElement;
+    [...pill.children].forEach(c => { if (c !== money) c.style.display = 'none'; });
+    pill.insertAdjacentHTML('afterbegin', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 9h6v6h-6a3 3 0 0 1 0-6z"/></svg>');
+    const join = () => { const t = money.textContent.replace(/\s+৳/, '৳'); if (t !== money.textContent) money.textContent = t; };
+    join();
+    new MutationObserver(join).observe(money, { childList: true, characterData: true, subtree: true });
+}
+
+// গুরুত্বপূর্ণ: কোনো ছবি বা ফন্ট দেরি করলেও সাইট সাথে সাথে চালু হবে
+if (typeof window.onload === 'function') {
+    const boot = window.onload;
+    window.onload = null;
+    boot.call(window);
+}
 })();
