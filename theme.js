@@ -296,47 +296,79 @@ if (tagline) tagline.style.display = 'none';
 
 css.textContent += `
 #instant-pay-details{display:none!important}
-#sx-pay{position:fixed;inset:0;z-index:45;background:#f4f6f8;overflow:auto;display:none;padding:16px}
-#sx-pay .wrap{max-width:460px;margin:0 auto;padding-bottom:40px}
-#sx-pay .methods{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-#sx-pay .m{background:#fff;border:1.5px solid #e2e8f0;border-radius:16px;padding:22px 8px;font-weight:800;font-size:19px}
-#sx-pay .how{border-radius:20px;padding:20px;color:#fff;margin-top:12px}
-#sx-pay .how *{color:inherit}
-#sx-pay input{width:100%;padding:14px;border-radius:12px;color:#0f172a;text-transform:uppercase;font-weight:700;margin:10px 0}
-#sx-pay li{padding:11px 0;border-bottom:1px solid rgba(255,255,255,.18);font-size:14px}
+#sx-pay,#sx-pay *{box-sizing:border-box}
+#sx-pay{position:fixed;inset:0;z-index:45;overflow:auto;display:none;background-color:#f1f6fe;background-image:radial-gradient(circle at 50% 0,transparent 17px,rgba(0,84,180,.05) 18px,transparent 19px);background-size:38px 38px}
+#sx-pay .wrap{max-width:460px;margin:0 auto;padding:24px 22px 110px}
+#sx-pay .bar{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.85);border-radius:10px;padding:14px 18px;color:#6b7f9e;font-size:20px;margin-bottom:12px}
+#sx-pay .card{background:#fff;border-radius:12px;box-shadow:0 4px 14px rgba(20,50,100,.06);margin-bottom:12px;padding:16px;color:#6b7f9e;font-weight:700}
+#sx-pay .logo{display:block;width:96px;height:96px;border-radius:50%;object-fit:cover;margin:24px auto 12px;background:#fff}
+#sx-pay .name{text-align:center;color:#6b7f9e;font-size:22px;font-weight:700;margin-bottom:28px}
+#sx-pay .tab{background:#004cb4;color:#fff;text-align:center;border-radius:6px;padding:12px;margin-bottom:24px}
+#sx-pay .methods{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+#sx-pay .m{background:#fff;border:1px solid #e5edf8;border-radius:8px;height:66px;padding:6px}
+#sx-pay .m img{width:100%;height:100%;object-fit:contain}
+#sx-pay .payline{position:fixed;left:0;right:0;bottom:0;background:#d5e6fd;color:#0057d0;text-align:center;padding:20px;border-radius:20px 20px 0 0;font-weight:700;font-size:18px}
+#sx-pay .how{border-radius:10px;padding:22px 16px 10px;color:#fff;text-align:center}
+#sx-pay #sx-trx{display:block;width:100%;background:#fff!important;color:#0f172a!important;-webkit-text-fill-color:#0f172a;caret-color:#0f172a;border:2px solid #f4a6bc;border-radius:10px;padding:15px 16px;margin:14px 0;font-size:17px;font-weight:600;outline:0}
+#sx-pay ul{text-align:left}
+#sx-pay li{display:list-item;list-style:disc;margin-left:18px;padding:13px 2px;border-bottom:1px solid rgba(0,0,0,.08);font-size:14px;line-height:1.7}
+#sx-pay li b{color:#ffe45c}
+#sx-pay .copy{background:rgba(0,0,0,.25);color:#fff;padding:4px 14px;border-radius:6px;font-weight:700}
+#sx-pay .verify{width:100%;background:#b00020;color:#fff;border-radius:10px;padding:15px;font-weight:700;font-size:17px;margin-top:20px}
 `;
 const sheet = document.createElement('div');
 sheet.id = 'sx-pay';
 document.body.appendChild(sheet);
-const brands = { bKash: ['#be185d', '*247#'], Nagad: ['#dc2626', '*167#'], Rocket: ['#86198f', '*322#'], Upay: ['#0355a5', '*268#'] };
+const LOGO = 'https://i.ibb.co/39W5fyqm/1798378195138.jpg';
+const SITE = 'SERA TOP UP';
+const brands = {
+    bKash: ['#d12771', '*247#', 'https://i.ibb.co/0pzsFbnG/bkash.png'],
+    Nagad: ['#e31b23', '*167#', 'https://i.ibb.co/3YjS999f/nagad.png'],
+    Rocket: ['#89288f', '*322#', 'https://i.ibb.co/x8htxqPB/rocket.png'],
+    Upay: ['#0054a6', '*268#', 'https://i.ibb.co/PztWZ23j/upay.png']
+};
 let passing = false; // পেমেন্ট পেজ থেকে আসল ফাংশন চালানোর সময় true
 const closeSheet = () => { sheet.style.display = 'none'; };
-const head = amount => `<div class="sx-head"><button id="sx-back" class="sx-ic"><i class="fa-solid fa-arrow-left"></i></button><b>নিরাপদ পেমেন্ট</b></div>
-<div class="sx" style="margin-bottom:12px"><small>SERA TOP UP</small><div style="font-size:30px;font-weight:800">৳ ${esc(amount)}</div></div>`;
-
-function openSheet(amount, done) {
-    sheet.innerHTML = `<div class="wrap">${head(amount)}<div class="methods">${Object.keys(brands).map(n => `<button class="m" data-m="${n}" style="color:${brands[n][0]}">${n}</button>`).join('')}</div></div>`;
+const picture = (name, style = '') => `<img src="${brands[name][2]}" alt="${name}" style="${style}">`;
+const bar = icon => `<div class="bar"><button id="sx-back"><i class="${icon}"></i></button><button id="sx-close"><i class="fa-solid fa-xmark"></i></button></div>`;
+const show = (html, back) => {
+    sheet.innerHTML = `<div class="wrap">${html}</div>`;
     sheet.style.display = 'block';
     sheet.scrollTop = 0;
-    sheet.querySelector('#sx-back').onclick = closeSheet;
+    sheet.querySelector('#sx-back').onclick = back;
+    sheet.querySelector('#sx-close').onclick = closeSheet;
+};
+
+function openSheet(amount, done) {
+    const total = Number(amount).toFixed(2);
+    show(`${bar('fa-solid fa-house')}<img class="logo" src="${LOGO}" alt=""><div class="name">${SITE}</div>
+    <div class="tab">মোবাইল ব্যাংকিং</div>
+    <div class="methods">${Object.keys(brands).map(n => `<button class="m" data-m="${n}">${picture(n)}</button>`).join('')}</div>
+    <div class="payline">পে করুন ${esc(total)}</div>`, () => { closeSheet(); navTo('home', true); });
     sheet.querySelectorAll('.m').forEach(b => b.onclick = () => showMethod(b.dataset.m, amount, done));
+    sheet.querySelector('.payline').onclick = () => showToast('পেমেন্ট মেথড', 'উপরের যেকোনো একটি বেছে নিন।', 'error');
 }
 
 function showMethod(name, amount, done) {
     const [color, code] = brands[name];
     const number = PaymentNumbers[name];
-    sheet.innerHTML = `<div class="wrap">${head(amount)}
-    <div class="how" style="background:${color}"><b style="font-size:20px">${name}: ট্রানজেকশন আইডি দিন</b>
-    <input id="sx-trx" placeholder="TrxID" autocomplete="off">
-    <ul><li>${code} ডায়াল করুন অথবা ${name} অ্যাপ খুলুন।</li><li>Send Money বেছে নিন।</li>
-    <li>এই নম্বরে টাকা পাঠান: <b>${esc(number)}</b> <button id="sx-copy" style="background:rgba(0,0,0,.25);padding:4px 12px;border-radius:8px">কপি</button></li>
-    <li>টাকার পরিমাণ: <b>৳${esc(amount)}</b></li><li>পেমেন্টের TrxID উপরে লিখে সাবমিট করুন।</li></ul></div>
-    <button class="sx-btn" id="sx-send" style="margin-top:14px">সাবমিট করুন</button></div>`;
-    sheet.scrollTop = 0;
-    sheet.querySelector('#sx-back').onclick = () => openSheet(amount, done);
-    sheet.querySelector('#sx-copy').onclick = e => { navigator.clipboard.writeText(number); e.target.textContent = 'কপি হয়েছে'; };
+    show(`${bar('fa-regular fa-circle-left')}
+    <div class="card" style="text-align:center">${picture(name, 'height:52px;margin:0 auto')}</div>
+    <div class="card" style="display:flex;align-items:center;gap:16px"><img src="${LOGO}" alt="" style="width:54px;height:54px;border-radius:50%">${SITE}</div>
+    <div class="card" style="font-size:22px">৳ ${esc(amount)}</div>
+    <div class="how" style="background:${color}"><b style="font-size:18px">ট্রানজেকশন আইডি দিন</b>
+    <input id="sx-trx" placeholder="ট্রানজেকশন আইডি দিন" autocomplete="off" autocapitalize="characters">
+    <ul><li>${code} ডায়াল করে আপনার ${name} মোবাইল মেনুতে যান অথবা ${name} অ্যাপ খুলুন।</li>
+    <li>Send Money -এ ক্লিক করুন।</li>
+    <li>এই নম্বরে টাকা পাঠান। <b>${esc(number)}</b> <button class="copy" id="sx-copy"><i class="fa-regular fa-copy"></i> কপি</button></li>
+    <li>টাকার পরিমাণঃ <b>${esc(amount)}</b></li>
+    <li>নিশ্চিত করে এখন আপনার ${name} PIN লিখুন।</li>
+    <li>টাকা পাঠান এবং ট্রানজ্যাকশন আইডি কপি করুন।</li>
+    <li>ট্রানজ্যাকশন আইডি লিখে ভেরিফাই চাপুন।</li></ul></div>
+    <button class="verify" id="sx-send">ভেরিফাই</button>`, () => openSheet(amount, done));
+    sheet.querySelector('#sx-copy').onclick = e => { navigator.clipboard.writeText(number); e.currentTarget.textContent = 'কপি হয়েছে'; };
     sheet.querySelector('#sx-send').onclick = () => {
-        const trx = sheet.querySelector('#sx-trx').value.trim();
+        const trx = sheet.querySelector('#sx-trx').value.trim().toUpperCase();
         if (trx.length < 6) { showToast('TrxID ভুল', 'সঠিক TrxID দিন।', 'error'); return; }
         closeSheet();
         passing = true;
