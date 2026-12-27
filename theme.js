@@ -90,7 +90,7 @@ function drawProfile() {
         <div class="sx" style="margin-top:14px;text-align:left"><small>Wallet Balance</small><div style="font-size:32px;font-weight:700;white-space:nowrap">৳ ${esc(currentUser.balance || 0)}</div>
         <button class="sx-btn" onclick="navTo('addmoney',true)">Add Money</button></div>
     </div>
-    <div class="sx-grid" style="margin:12px 0">${tile('clipboard-list','ORDERS', mine().length)}${tile('sack-dollar','TOTAL SPEND','৳' + spend)}<div style="grid-column:1/-1">${tile('wallet','BALANCE','৳' + esc(currentUser.balance || 0))}</div></div>
+    <div class="sx-grid" style="margin:12px 0">${tile('clipboard-list','TOTAL ORDERS', mine().length)}${tile('sack-dollar','TOTAL SPEND','৳' + spend)}<div style="grid-column:1/-1">${tile('wallet','BALANCE','৳' + esc(currentUser.balance || 0))}</div></div>
     <div class="sx"><div class="sx-kicker">ACCOUNT</div><b style="font-size:20px">User Information</b>
     ${info('user','NAME', currentUser.name)}${info('phone','PHONE', (user && user.phoneNumber) || 'Not added')}${info('envelope','EMAIL', currentUser.email)}${info('id-card','USER ID', currentUser.userId)}</div>
     <div class="sx" style="margin-top:12px"><button class="sx-btn" onclick="navTo('orders',true)"><i class="fa-solid fa-box"></i> My Orders</button>
@@ -212,5 +212,70 @@ if (gbtn) {
     <svg width="30" height="30" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.800 2.4 30.300 0 24 0 14.600 0 6.500 5.4 2.600 13.200l7.900 6.200C12.400 13.700 17.700 9.5 24 9.500z"/><path fill="#4285F4" d="M47 24.5c0-1.600-.100-3.100-.4-4.500H24v9h13c-.6 3-2.300 5.500-4.800 7.200l7.700 6C44.400 38 47 31.900 47 24.500z"/><path fill="#FBBC05" d="M10.500 28.600c-.5-1.400-.8-3-.8-4.600s.3-3.200.8-4.600l-7.900-6.200C1 16.500 0 20.100 0 24s1 7.5 2.600 10.800z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.2-13.500-9.900l-7.900 6.200C6.500 42.600 14.600 48 24 48z"/></svg>
     <div><b>Continue with Google</b><br><small style="color:#64748b">Quick and secure sign in</small></div><i class="fa-solid fa-arrow-right" style="margin-left:auto;color:#0f766e"></i></button>
     <div class="sx-trust" style="margin-top:8px"><div>${ic('bolt')}<br><b>Fast</b></div><div>${ic('check')}<br><b>Secure</b></div><div>${ic('heart')}<br><b>Trusted</b></div></div></div>`);
+}
+
+// ===== v5: ফুটার, অ্যাডমিন বাটন, ক্যাটাগরি বক্স, ওয়ালেট, UID, পেমেন্ট ছবি =====
+css.textContent += `
+body:has(footer),body:has(footer) main{padding-bottom:0!important}
+footer{max-width:none!important;margin:28px calc(50% - 50vw) 0!important;padding:0!important}
+footer>div{border-radius:0!important;border:0!important;padding:32px 24px 125px!important}
+button[onclick="openAdminAuth()"],button[onclick="openAdminAuth()"] i{color:#fff!important}
+#view-home .group h4{height:46px;display:flex;align-items:center;justify-content:center;text-align:center;margin:0!important;padding:4px!important}
+#view-addmoney span{white-space:nowrap}
+#view-addmoney h2:not(.sx-hero h2),#view-addmoney h3{font-size:17px}
+.sx-wallet{display:flex!important;align-items:center;gap:8px;height:42px;padding:0 16px!important;border:0!important;border-radius:99px!important;background:linear-gradient(135deg,#0f766e,#14b8a6)!important;box-shadow:0 6px 14px rgba(15,118,110,.35);white-space:nowrap}
+.sx-wallet *{color:#fff!important}
+.sx-wallet>i:first-child{font-size:18px}
+#header-wallet-balance{font-size:15px!important;font-weight:700!important}
+.sx-pay{display:block;width:100%;height:92px;object-fit:contain;background:#fff;border-radius:12px}
+#pay-type-wallet,#pay-type-instant{padding:8px!important;background:#fff!important}
+#pay-type-instant[class*=" border-brand-500"],#pay-type-wallet[class*=" border-brand-600"]{box-shadow:0 0 0 3px rgba(13,148,136,.25)!important}
+`;
+
+// উপরের ওয়ালেট
+const bal = document.getElementById('header-wallet-balance');
+if (bal) {
+    const pill = bal.parentElement;
+    pill.classList.add('sx-wallet');
+    [...pill.children].forEach(c => { if (c !== bal && /plus/.test(c.outerHTML)) c.style.display = 'none'; });
+}
+
+// পেমেন্ট বক্সের ছবি (ছবি না পাওয়া গেলে আগের ডিজাইন থাকবে)
+[['pay-type-wallet','https://i.ibb.co/m3L81pN/1798377969904.jpg','Wallet Pay'],['pay-type-instant','https://admin.itzbazar.com/notices/1760383318_autopay.png','Instant Pay']].forEach(([id, file, label]) => {
+    const box = document.getElementById(id);
+    if (!box) return;
+    const pic = new Image();
+    pic.referrerPolicy = 'no-referrer';
+    pic.onload = () => {
+        [...box.children].forEach(c => c.style.display = 'none');
+        pic.className = 'sx-pay';
+        box.append(pic);
+        box.insertAdjacentHTML('beforeend', `<b style="font-size:13px">${label}</b>`);
+        const money = box.querySelector('#wallet-card-balance');
+        if (money) { box.append(money); money.style.display = ''; }
+    };
+    pic.alt = label;
+    pic.src = file;
+});
+
+// প্যাকেজ সেকশনে নতুন করে ঢুকলে UID ও নাম মুছে যাবে
+const uid = document.getElementById('player-id-input');
+const nameBtn = document.getElementById('check-player-btn');
+if (uid && nameBtn) {
+    const clean = { html: nameBtn.innerHTML, cls: nameBtn.className };
+    const reset = () => { nameBtn.innerHTML = clean.html; nameBtn.className = clean.cls; };
+    uid.autocomplete = 'off';
+    const baseOpen = openCategory;
+    openCategory = function (name) { uid.value = ''; reset(); return baseOpen(name); };
+    const baseNav = navTo;
+    navTo = function (...args) { uid.value = ''; reset(); return baseNav.apply(this, args); };
+    const baseCheck = checkPlayerName;
+    checkPlayerName = async function () {
+        const asked = uid.value;
+        const job = baseCheck();
+        nameBtn.innerHTML = nameBtn.innerHTML.replace('প্রসেসিং', 'Processing');
+        await job;
+        if (uid.value !== asked) reset();
+    };
 }
 })();
