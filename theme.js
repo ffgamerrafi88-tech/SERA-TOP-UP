@@ -290,6 +290,110 @@ if (money) {
     new MutationObserver(join).observe(money, { childList: true, characterData: true, subtree: true });
 }
 
+// ===== আলাদা পেমেন্ট পেজ (যাচাই আপাতত অ্যাডমিন করবেন) =====
+const tagline = [...document.querySelectorAll('header *')].find(e => !e.childElementCount && /trusted game/i.test(e.textContent));
+if (tagline) tagline.style.display = 'none';
+
+css.textContent += `
+#instant-pay-details{display:none!important}
+#sx-pay{position:fixed;inset:0;z-index:45;background:#f4f6f8;overflow:auto;display:none;padding:16px}
+#sx-pay .wrap{max-width:460px;margin:0 auto;padding-bottom:40px}
+#sx-pay .methods{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#sx-pay .m{background:#fff;border:1.5px solid #e2e8f0;border-radius:16px;padding:22px 8px;font-weight:800;font-size:19px}
+#sx-pay .how{border-radius:20px;padding:20px;color:#fff;margin-top:12px}
+#sx-pay .how *{color:inherit}
+#sx-pay input{width:100%;padding:14px;border-radius:12px;color:#0f172a;text-transform:uppercase;font-weight:700;margin:10px 0}
+#sx-pay li{padding:11px 0;border-bottom:1px solid rgba(255,255,255,.18);font-size:14px}
+`;
+const sheet = document.createElement('div');
+sheet.id = 'sx-pay';
+document.body.appendChild(sheet);
+const brands = { bKash: ['#be185d', '*247#'], Nagad: ['#dc2626', '*167#'], Rocket: ['#86198f', '*322#'], Upay: ['#0355a5', '*268#'] };
+let passing = false; // পেমেন্ট পেজ থেকে আসল ফাংশন চালানোর সময় true
+const closeSheet = () => { sheet.style.display = 'none'; };
+const head = amount => `<div class="sx-head"><button id="sx-back" class="sx-ic"><i class="fa-solid fa-arrow-left"></i></button><b>নিরাপদ পেমেন্ট</b></div>
+<div class="sx" style="margin-bottom:12px"><small>SERA TOP UP</small><div style="font-size:30px;font-weight:800">৳ ${esc(amount)}</div></div>`;
+
+function openSheet(amount, done) {
+    sheet.innerHTML = `<div class="wrap">${head(amount)}<div class="methods">${Object.keys(brands).map(n => `<button class="m" data-m="${n}" style="color:${brands[n][0]}">${n}</button>`).join('')}</div></div>`;
+    sheet.style.display = 'block';
+    sheet.scrollTop = 0;
+    sheet.querySelector('#sx-back').onclick = closeSheet;
+    sheet.querySelectorAll('.m').forEach(b => b.onclick = () => showMethod(b.dataset.m, amount, done));
+}
+
+function showMethod(name, amount, done) {
+    const [color, code] = brands[name];
+    const number = PaymentNumbers[name];
+    sheet.innerHTML = `<div class="wrap">${head(amount)}
+    <div class="how" style="background:${color}"><b style="font-size:20px">${name}: ট্রানজেকশন আইডি দিন</b>
+    <input id="sx-trx" placeholder="TrxID" autocomplete="off">
+    <ul><li>${code} ডায়াল করুন অথবা ${name} অ্যাপ খুলুন।</li><li>Send Money বেছে নিন।</li>
+    <li>এই নম্বরে টাকা পাঠান: <b>${esc(number)}</b> <button id="sx-copy" style="background:rgba(0,0,0,.25);padding:4px 12px;border-radius:8px">কপি</button></li>
+    <li>টাকার পরিমাণ: <b>৳${esc(amount)}</b></li><li>পেমেন্টের TrxID উপরে লিখে সাবমিট করুন।</li></ul></div>
+    <button class="sx-btn" id="sx-send" style="margin-top:14px">সাবমিট করুন</button></div>`;
+    sheet.scrollTop = 0;
+    sheet.querySelector('#sx-back').onclick = () => openSheet(amount, done);
+    sheet.querySelector('#sx-copy').onclick = e => { navigator.clipboard.writeText(number); e.target.textContent = 'কপি হয়েছে'; };
+    sheet.querySelector('#sx-send').onclick = () => {
+        const trx = sheet.querySelector('#sx-trx').value.trim();
+        if (trx.length < 6) { showToast('TrxID ভুল', 'সঠিক TrxID দিন।', 'error'); return; }
+        closeSheet();
+        passing = true;
+        try { done(name, number, trx); } finally { passing = false; }
+    };
+}
+
+const allowed = () => {
+    if (!currentUser) { showToast('লগইন প্রয়োজন', 'প্রথমে লগইন করুন।', 'error'); navTo('profile', true); return false; }
+    if (currentUser.isBlocked) { showToast('অ্যাকাউন্ট ব্লকড', 'সাপোর্টে যোগাযোগ করুন।', 'error'); return false; }
+    return true;
+};
+
+const baseSubmit = submitOrder;
+submitOrder = function () {
+    if (passing || selectedPayType === 'wallet') return baseSubmit();
+    if (!allowed()) return;
+    if (!selectedPackage) return showToast('সতর্কতা', 'একটি প্যাকেজ সিলেক্ট করুন।', 'error');
+    if (!document.getElementById('player-id-input').value.trim()) return showToast('সতর্কতা', 'Player ID লিখুন।', 'error');
+    openSheet(selectedPackage.price, (name, number, trx) => {
+        selectedPayMethod = name;
+        selectedPayNumber = number;
+        document.getElementById('trx-id-input').value = trx;
+        baseSubmit();
+    });
+};
+
+const baseAddMoney = submitAddMoneyRequest;
+submitAddMoneyRequest = function () {
+    if (passing) return baseAddMoney();
+    if (!allowed()) return;
+    const amount = Number(document.getElementById('addmoney-amount').value);
+    if (!(amount >= 10)) return showToast('সতর্কতা', 'কমপক্ষে ১০ টাকা লিখুন।', 'error');
+    openSheet(amount, (name, number, trx) => {
+        selectedAddMoneyMethod = name;
+        document.getElementById('addmoney-trxid').value = trx;
+        baseAddMoney();
+    });
+};
+
+// Add Money পেজে শুধু টাকার ঘর আর বাটন থাকবে
+const amountBox = document.getElementById('addmoney-amount');
+const addButton = document.querySelector('button[onclick="submitAddMoneyRequest()"]');
+if (amountBox && addButton) {
+    let node = amountBox.parentElement.nextElementSibling;
+    while (node) {
+        if (node !== addButton && !node.contains(addButton)) node.style.display = 'none';
+        node = node.nextElementSibling;
+    }
+    addButton.innerHTML = '<i class="fa-solid fa-wallet"></i> Add Money Securely <i class="fa-solid fa-arrow-right"></i>';
+}
+
+const navBefore = navTo;
+navTo = function (...args) { closeSheet(); return navBefore.apply(this, args); };
+
+document.documentElement.classList.remove('sx-wait');
+
 // গুরুত্বপূর্ণ: কোনো ছবি বা ফন্ট দেরি করলেও সাইট সাথে সাথে চালু হবে
 if (typeof window.onload === 'function') {
     const boot = window.onload;
