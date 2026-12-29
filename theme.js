@@ -536,7 +536,7 @@ loadAdminBrandingInputs = function () {
   panel.innerHTML = `<p style="font-size:12px;color:#b45309;margin-bottom:12px">ছবির জন্য সরাসরি লিংক দিন (i.ibb.co/... শেষে .jpg বা .png)</p>` + fields.map(f => `<label>${f[1]}</label>${f[2] ? `<br><img src="${esc(val(f[0]))}" alt="">` : ''}<input data-f="${f[0]}" value="${esc(val(f[0]))}">`).join('') + '<button class="sx-btn" id="sx-save-brand">সেভ করুন</button>';
   panel.querySelector('#sx-save-brand').onclick = () => {
     const inputs = [...panel.querySelectorAll('[data-f]')];
-    if (inputs.some(i => i.dataset.f !== 'popText' && i.value.trim() && !web(i.value.trim()))) return bad('লিংক https:// দিয়ে শুরু হতে হবে।');
+    if (inputs.some(i => i.dataset.f !== 'popText' && i.value.trim() && !web(i.value.trim()) && !i.value.trim().startsWith('images/'))) return bad('লিংক https:// দিয়ে শুরু হতে হবে।');
     if (inputs.some(i => /\/\/ibb\.co/.test(i.value) && fields.find(f => f[0] === i.dataset.f)[2])) return bad('ibb.co পেজের লিংক নয়, i.ibb.co দিয়ে শুরু সরাসরি ছবির লিংক দিন।');
     inputs.forEach(i => { SiteBranding[i.dataset.f] = i.value.trim(); });
     saveStoreDataToCloud(); drawBrand(); loadAdminBrandingInputs();
@@ -633,28 +633,40 @@ const fast = (u, w) => /^https?:\/\/(i\.ibb\.co|i\.postimg\.cc)\//.test(u) ? `ht
 function speed(img, w) {
   const original = img.getAttribute('src');
   if (!original || fast(original, w) === original) return;
-  img.onerror = () => { img.onerror = null; img.src = original; };
+  let timer, retried = false;
+  const fallback = () => { clearTimeout(timer); if (img.getAttribute('src') !== original) img.src = original; };
+  img.onload = () => clearTimeout(timer);
+  img.onerror = () => {
+    if (img.getAttribute('src') !== original) return fallback();
+    if (!retried) { retried = true; setTimeout(() => { img.src = ''; img.src = original; }, 3000); }
+  };
+  img.loading = 'eager';
   img.src = fast(original, w);
+  timer = setTimeout(() => { if (!img.complete) fallback(); }, 5000); // ৫ সেকেন্ডে না এলে আসল লিংক
 }
 const speedAll = () => {
   document.querySelectorAll('#sx-slides img').forEach(i => speed(i, 900));
   document.querySelectorAll('#view-home .group img, #detail-category-img').forEach(i => speed(i, 300));
+  document.querySelectorAll('#sx-pay img').forEach(i => speed(i, 300));
   const h = document.getElementById('sx-head'); if (h) speed(h, 420);
 };
 new MutationObserver(speedAll).observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:['src'] });
 speedAll();
 
 // বিজ্ঞাপন পপ-আপ (প্রতিবার সাইটে ঢুকলে একবার)
+const popSeen = () => { try { return sessionStorage.getItem('sx-pop-seen'); } catch (e) { return false; } };
+function dismissPop() { try { sessionStorage.setItem('sx-pop-seen', '1'); } catch (e) {} document.getElementById('sx-pop')?.remove(); }
 function popup() {
   const image = web(val('popImg'));
-  if (!image || document.getElementById('sx-pop')) return;
+  if (!image || popSeen() || document.getElementById('sx-pop')) return;
   const link = web(val('popLink'));
   const pop = document.createElement('div');
   pop.id = 'sx-pop';
   pop.innerHTML = `<div class="box">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">` : ''}<img src="${esc(image)}" alt="offer">${link ? '</a>' : ''}<p>${esc(val('popText'))}</p>${link ? `<a class="go" href="${esc(link)}" target="_blank" rel="noopener">ক্লিক করুন</a>` : ''}</div><button>✕ CLOSE</button>`;
   document.body.appendChild(pop);
   speed(pop.querySelector('img'), 800);
-  pop.querySelector('button').onclick = () => pop.remove();
+  pop.querySelector('button').onclick = dismissPop;
+  pop.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setTimeout(dismissPop, 0)));
 }
 let tries = 0;
 const wait = setInterval(() => { if (cloudReady || ++tries > 15) { clearInterval(wait); popup(); } }, 200);
@@ -687,6 +699,59 @@ if (list) {
   const cats = renderAdminCategories;
   renderAdminCategories = function () { cats(); filter(); };
 }
+
+// ===== v9: ছোট বাটন, ক্যাটাগরি ছবি, লগইন =====
+css.textContent += `
+#sx-dots + .sx-two{gap:8px}
+#sx-dots + .sx-two button{min-width:0;width:112px;height:40px;padding:0 8px;gap:7px;line-height:1.15}
+#sx-dots + .sx-two button i{width:23px;height:23px;flex:none;font-size:11px}
+#sx-dots + .sx-two button span{display:block;line-height:1.15;white-space:nowrap}
+#sx-dots + .sx-two button br{display:none}
+#sx-dots + .sx-two small,#sx-dots + .sx-two b{display:block;line-height:1.2}
+#sx-dots + .sx-two small{font-size:8px}
+#sx-dots + .sx-two b{font-size:11px}
+`;
+
+// প্রতিটা ক্যাটাগরিতে ছবির লিংক বদলানোর ঘর
+const catsBefore = renderAdminCategories;
+renderAdminCategories = function () {
+  catsBefore();
+  const cards = document.getElementById('adm-categories-list')?.children || [];
+  Object.keys(PackagesData).forEach((key, i) => {
+    const card = cards[i];
+    if (!card || card.querySelector('.sx-imgedit')) return;
+    const box = document.createElement('div');
+    box.className = 'sx-form sx-imgedit';
+    box.style.margin = '10px 0';
+    box.innerHTML = `<label>ইমেজ লিংক</label><br><img src="${esc(PackagesData[key].img || '')}" alt=""><input value="${esc(PackagesData[key].img || '')}"><button class="sx-btn">ছবি সেভ করুন</button>`;
+    box.querySelector('button').onclick = () => {
+      const url = box.querySelector('input').value.trim();
+      if (!/^(https?:\/\/|images\/)/i.test(url) || /\/\/ibb\.co/.test(url)) return bad('সরাসরি ছবির লিংক দিন (i.ibb.co/... .jpg)');
+      PackagesData[key].img = url;
+      done();
+      showToast('সফল', 'ছবি বদলানো হয়েছে', 'success');
+    };
+    card.querySelector('.sx-badge').after(box);
+  });
+};
+
+// Google লগইন: ডাটাবেস দেরি করলেও কাজ করবে
+loginWithGoogle = function () {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  firebase.auth().signInWithPopup(provider).then(result => {
+    let tries = 0;
+    const timer = setInterval(() => {
+      if (!cloudReady && ++tries < 75) return;
+      clearInterval(timer);
+      if (!cloudReady) return showToast('সংযোগ সমস্যা', 'ইন্টারনেট চেক করে আবার চেষ্টা করুন।', 'error');
+      const email = result.user.email.toLowerCase();
+      if (!usersStore[email]) usersStore[email] = { name: result.user.displayName || email.split('@')[0], email, userId: Math.floor(100000 + Math.random() * 900000).toString(), balance: 0, isBlocked: false };
+      currentUser = usersStore[email];
+      saveUserDataLocally(); saveStoreDataToCloud(); checkProfileState(); updateCheckoutButtonState(); navTo('profile', true);
+    }, 200);
+  }).catch(err => { console.error(err); showToast('লগইন ব্যর্থ', err.code || 'আবার চেষ্টা করুন।', 'error'); });
+};
 
 // গুরুত্বপূর্ণ: কোনো ছবি বা ফন্ট দেরি করলেও সাইট সাথে সাথে চালু হবে
 if (typeof window.onload === 'function') {
