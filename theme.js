@@ -463,14 +463,29 @@ function modal(html, okText, onOk) {
 }
 const bad = msg => { showToast('সতর্কতা', msg, 'error'); return false; };
 
-// সাপোর্ট মেনু
-function support() {
-  const list = [['tg','Telegram','fa-brands fa-telegram'],['wa','WhatsApp','fa-brands fa-whatsapp'],['fb','Facebook','fa-brands fa-facebook'],['grp','Join Group','fa-solid fa-users']].filter(x => web(val(x[0])));
-  const m = modal(`<b style="font-size:18px">সাপোর্ট বেছে নিন</b>${list.map(x => `<a class="sx-info" href="${esc(val(x[0]))}" target="_blank" rel="noopener"><span class="sx-ic"><i class="${x[2]}"></i></span><b>${x[1]}</b></a>`).join('')}`, 'বন্ধ করুন', () => {});
-  m.querySelector('[data-no]').style.display = 'none';
-}
+// সাপোর্ট: বাটনে চাপলে আইকনগুলো উপরের দিকে খুলবে
+css.textContent += `
+#sx-dial{position:fixed;right:16px;bottom:140px;z-index:46;display:flex;flex-direction:column;gap:12px;align-items:flex-end}
+#sx-dial a{display:flex;align-items:center;gap:8px;animation:sx-in .25s ease}
+#sx-dial span{background:#fff;color:#0f172a;font-weight:700;font-size:12px;padding:5px 10px;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+#sx-dial i{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;box-shadow:0 6px 14px rgba(0,0,0,.2)}
+body:has(#sx-pay[style*="block"])>*:not(#sx-pay):not(#toast-modal){visibility:hidden!important}
+html:has(#sx-pay[style*="block"]){background:#f1f6fe}
+`;
 const floating = document.querySelector('a.fixed[href*="t.me"]');
-if (floating) { floating.innerHTML = '<i class="fa-solid fa-headset text-xl"></i>'; floating.style.background = '#0f766e'; floating.onclick = e => { e.preventDefault(); support(); }; }
+const floatIcon = open => { if (floating) floating.innerHTML = `<i class="fa-solid fa-${open ? 'xmark' : 'headset'} text-xl"></i>`; };
+function closeDial() { document.getElementById('sx-dial')?.remove(); floatIcon(false); }
+function support() {
+  if (document.getElementById('sx-dial')) return closeDial();
+  const list = [['tg','Telegram','fa-brands fa-telegram','#229ED9'],['wa','WhatsApp','fa-brands fa-whatsapp','#25D366'],['fb','Facebook','fa-brands fa-facebook-f','#1877F2'],['grp','Join Group','fa-solid fa-users','#0f766e']].filter(x => web(val(x[0])));
+  const dial = document.createElement('div');
+  dial.id = 'sx-dial';
+  dial.innerHTML = list.map(x => `<a href="${esc(val(x[0]))}" target="_blank" rel="noopener"><span>${x[1]}</span><i class="${x[2]}" style="background:${x[3]}"></i></a>`).join('');
+  document.body.appendChild(dial);
+  floatIcon(true);
+}
+document.addEventListener('click', e => { if (!e.target.closest('#sx-dial, a.fixed, .sx-bar button')) closeDial(); else if (e.target.closest('#sx-dial a')) closeDial(); });
+if (floating) { floatIcon(false); floating.style.background = '#0f766e'; floating.onclick = e => { e.preventDefault(); support(); }; }
 document.querySelectorAll('.sx-bar button').forEach(b => { if (b.textContent.trim() === 'Support') b.onclick = support; });
 
 // নোটিশ ও ব্যানার
@@ -513,7 +528,7 @@ applyBranding = function () { baseBrand(); drawBrand(); };
 // অ্যাডমিন: ব্র্যান্ডিং
 const tab = document.getElementById('adm-tab-branding');
 if (tab) tab.textContent = 'ব্র্যান্ডিং';
-const fields = [['header','হেডার ছবি',1],['b1','1st Banner ছবি',1],['l1','1st Banner-এ চাপলে যে লিংক খুলবে'],['b2','2nd Banner ছবি',1],['l2','2nd Banner-এ চাপলে যে লিংক খুলবে'],['tg','Telegram সাপোর্ট লিংক'],['grp','Join Group লিংক'],['wa','WhatsApp লিংক (https://wa.me/880...)'],['fb','Facebook লিংক']];
+const fields = [['header','হেডার ছবি',1],['b1','1st Banner ছবি',1],['l1','1st Banner-এ চাপলে যে লিংক খুলবে'],['b2','2nd Banner ছবি',1],['l2','2nd Banner-এ চাপলে যে লিংক খুলবে'],['tg','Telegram সাপোর্ট লিংক'],['grp','Join Group লিংক'],['wa','WhatsApp লিংক (https://wa.me/880...)'],['fb','Facebook লিংক'],['popImg','পপ-আপের ছবি',1],['popLink','পপ-আপে চাপলে যে লিংক খুলবে'],['popText','পপ-আপের লেখা',0,1]];
 const panel = document.querySelector('button[onclick="adminSaveBranding()"]')?.parentElement;
 loadAdminBrandingInputs = function () {
   if (!panel) return;
@@ -521,7 +536,7 @@ loadAdminBrandingInputs = function () {
   panel.innerHTML = `<p style="font-size:12px;color:#b45309;margin-bottom:12px">ছবির জন্য সরাসরি লিংক দিন (i.ibb.co/... শেষে .jpg বা .png)</p>` + fields.map(f => `<label>${f[1]}</label>${f[2] ? `<br><img src="${esc(val(f[0]))}" alt="">` : ''}<input data-f="${f[0]}" value="${esc(val(f[0]))}">`).join('') + '<button class="sx-btn" id="sx-save-brand">সেভ করুন</button>';
   panel.querySelector('#sx-save-brand').onclick = () => {
     const inputs = [...panel.querySelectorAll('[data-f]')];
-    if (inputs.some(i => i.value.trim() && !web(i.value.trim()))) return bad('লিংক https:// দিয়ে শুরু হতে হবে।');
+    if (inputs.some(i => i.dataset.f !== 'popText' && i.value.trim() && !web(i.value.trim()))) return bad('লিংক https:// দিয়ে শুরু হতে হবে।');
     if (inputs.some(i => /\/\/ibb\.co/.test(i.value) && fields.find(f => f[0] === i.dataset.f)[2])) return bad('ibb.co পেজের লিংক নয়, i.ibb.co দিয়ে শুরু সরাসরি ছবির লিংক দিন।');
     inputs.forEach(i => { SiteBranding[i.dataset.f] = i.value.trim(); });
     saveStoreDataToCloud(); drawBrand(); loadAdminBrandingInputs();
@@ -591,6 +606,87 @@ const rename = () => {
 document.title = document.title.replace(/sera\s*top\s*up/i, 'GR TOP UP');
 new MutationObserver(rename).observe(document.body, { childList: true, subtree: true });
 rename(); drawBrand();
+
+// ===== v8: পপ-আপ, দ্রুত ছবি, সার্চ, সুন্দর বাটন =====
+css.textContent += `
+.sx-two{margin-top:4px}
+#home-two, #sx-dots + .sx-two{display:flex;gap:12px}
+#sx-dots + .sx-two button{width:auto;min-width:132px;padding:8px 12px;gap:8px;border-radius:8px}
+#sx-dots + .sx-two button i{width:28px;height:28px;border-radius:50%;background:#fff;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:13px}
+#sx-dots + .sx-two small{font-size:9px;opacity:.85}
+#sx-dots + .sx-two b{font-size:12px}
+#adm-categories-list>div{border-left:0!important}
+a.fixed[href*="t.me"]{width:52px!important;height:52px!important;background:linear-gradient(135deg,#14b8a6,#0f766e)!important;border:3px solid #fff;animation:sx-ring 1.8s infinite}
+@keyframes sx-ring{0%{box-shadow:0 0 0 0 rgba(13,148,136,.55)}70%{box-shadow:0 0 0 16px rgba(13,148,136,0)}100%{box-shadow:0 0 0 0 rgba(13,148,136,0)}}
+#sx-slides>a{background:#dbe7e6}
+#sx-pop{position:fixed;inset:0;z-index:47;background:rgba(15,23,42,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;animation:sx-in .3s ease}
+#sx-pop .box{width:100%;max-width:390px;background:#fff;border-radius:12px;overflow:hidden;max-height:75vh;overflow-y:auto}
+#sx-pop img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#dbe7e6}
+#sx-pop p{padding:12px 14px 4px;white-space:pre-line;font-size:14px}
+#sx-pop .go{display:inline-block;margin:6px 14px 14px;background:#0f766e;color:#fff;padding:9px 18px;border-radius:8px;font-weight:700}
+#sx-pop button{margin-top:-4px;background:#0f766e;color:#fff;border:3px solid #fff;border-radius:99px;padding:10px 26px;font-weight:800;z-index:1}
+`;
+Object.assign(DEF, { popImg:'https://i.ibb.co/cSyHtvSM/file-0000000007dc92119a606045e4ff31ad.png', popLink:DEF.tg, popText:'সকল প্রকার অফার সম্পর্কে জানতে ক্লিক করে আমাদের Telegram চ্যানেলে জয়েন করুন।' });
+
+// ভারী ছবি ছোট করে আনা হয় (wsrv.nl); না পারলে আসল লিংক থেকে
+const fast = (u, w) => /^https?:\/\/(i\.ibb\.co|i\.postimg\.cc)\//.test(u) ? `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=${w}&output=webp&q=80` : u;
+function speed(img, w) {
+  const original = img.getAttribute('src');
+  if (!original || fast(original, w) === original) return;
+  img.onerror = () => { img.onerror = null; img.src = original; };
+  img.src = fast(original, w);
+}
+const speedAll = () => {
+  document.querySelectorAll('#sx-slides img').forEach(i => speed(i, 900));
+  document.querySelectorAll('#view-home .group img, #detail-category-img').forEach(i => speed(i, 300));
+  const h = document.getElementById('sx-head'); if (h) speed(h, 420);
+};
+new MutationObserver(speedAll).observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:['src'] });
+speedAll();
+
+// বিজ্ঞাপন পপ-আপ (প্রতিবার সাইটে ঢুকলে একবার)
+function popup() {
+  const image = web(val('popImg'));
+  if (!image || document.getElementById('sx-pop')) return;
+  const link = web(val('popLink'));
+  const pop = document.createElement('div');
+  pop.id = 'sx-pop';
+  pop.innerHTML = `<div class="box">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">` : ''}<img src="${esc(image)}" alt="offer">${link ? '</a>' : ''}<p>${esc(val('popText'))}</p>${link ? `<a class="go" href="${esc(link)}" target="_blank" rel="noopener">ক্লিক করুন</a>` : ''}</div><button>✕ CLOSE</button>`;
+  document.body.appendChild(pop);
+  speed(pop.querySelector('img'), 800);
+  pop.querySelector('button').onclick = () => pop.remove();
+}
+let tries = 0;
+const wait = setInterval(() => { if (cloudReady || ++tries > 15) { clearInterval(wait); popup(); } }, 200);
+
+// অ্যাডমিন: প্যাকেজ/ক্যাটাগরি সার্চ
+const list = document.getElementById('adm-categories-list');
+if (list) {
+  const search = document.createElement('input');
+  search.id = 'sx-find';
+  search.placeholder = '🔍 প্যাকেজ বা ক্যাটাগরির নাম লিখে সার্চ করুন';
+  search.style.cssText = 'width:100%;margin-bottom:12px';
+  const host = list.parentElement.parentElement;
+  host.insertBefore(search, host.firstChild);
+  const filter = () => {
+    const q = search.value.trim().toLowerCase();
+    [...list.children].forEach((card, i) => {
+      const key = Object.keys(PackagesData)[i] || '';
+      const cat = PackagesData[key] || {};
+      const own = `${key} ${section(cat.type)}`.toLowerCase().includes(q);
+      let hit = own;
+      card.querySelectorAll('button[onclick^="adminDeletePkg"]').forEach((del, n) => {
+        const match = own || String(cat.packages[n]?.name).toLowerCase().includes(q);
+        del.parentElement.style.display = !q || match ? '' : 'none';
+        hit = hit || match;
+      });
+      card.style.display = !q || hit ? '' : 'none';
+    });
+  };
+  search.oninput = filter;
+  const cats = renderAdminCategories;
+  renderAdminCategories = function () { cats(); filter(); };
+}
 
 // গুরুত্বপূর্ণ: কোনো ছবি বা ফন্ট দেরি করলেও সাইট সাথে সাথে চালু হবে
 if (typeof window.onload === 'function') {
