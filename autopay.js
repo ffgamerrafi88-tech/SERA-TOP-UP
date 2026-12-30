@@ -28,3 +28,15 @@ document.addEventListener('click', async e => {
     btn.textContent = 'ভেরিফাই';
   }
 }, true);
+// ব্যালেন্স কম হলে পপ-আপ দেখিয়ে Add Money পেজে নেবে
+const orderBeforeBalanceCheck = submitOrder;
+submitOrder = function () {
+    const playerId = document.getElementById('player-id-input').value.trim();
+    if (currentUser && !currentUser.isBlocked && selectedPayType === 'wallet' && selectedPackage && playerId
+        && Number(currentUser.balance || 0) < Number(selectedPackage.price)) {
+        navTo('addmoney', true);
+        showToast('অপর্যাপ্ত ব্যালেন্স', `ওয়ালেটে পর্যাপ্ত টাকা নেই! প্রয়োজন ${selectedPackage.price} TK`, 'error');
+        return;
+    }
+    return orderBeforeBalanceCheck.apply(this, arguments);
+};
