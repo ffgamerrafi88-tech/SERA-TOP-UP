@@ -91,3 +91,11 @@ checkPlayerName = async function () {
     showToast('সমস্যা', 'আবার চেষ্টা করুন।', 'error');
   } finally { btn.disabled = false; }
 };
+// টিক স্টিকারের বদলে আগের আইকন
+new MutationObserver(() => {
+  const btn = document.getElementById('check-player-btn');
+  if (!btn || !btn.textContent.trim().startsWith('✅')) return;
+  const name = btn.textContent.trim().slice(1).trim();
+  btn.innerHTML = '<i class="fa-solid fa-check-circle text-emerald-400"></i> <span></span>';
+  btn.querySelector('span').textContent = name;
+}).observe(document.body, { childList: true, subtree: true });
