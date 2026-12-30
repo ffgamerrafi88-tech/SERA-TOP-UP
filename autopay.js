@@ -68,3 +68,25 @@ checkPlayerName = async function () {
         btn.disabled = false;
     }
 };
+// নতুন UID চেকার
+checkPlayerName = async function () {
+  const input = document.getElementById('player-id-input');
+  const btn = document.getElementById('check-player-btn');
+  const uid = input.value.trim();
+  if (!uid) return showToast('সতর্কতা', 'দয়া করে প্লেয়ার আইডি কোড লিখুন!', 'error');
+  const idle = '<i class="fa-solid fa-magnifying-glass"></i> প্লেয়ারের নাম চেক করতে ক্লিক করুন';
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
+  btn.disabled = true;
+  try {
+    const data = await (await fetch('/api/player?uid=' + encodeURIComponent(uid))).json();
+    if (input.value.trim() !== uid) btn.innerHTML = idle;
+    else if (data.name) btn.textContent = '✅ ' + data.name;
+    else {
+      btn.innerHTML = idle;
+      showToast('ফলাফল', data.error === 'notfound' ? 'PLAYER NOT FOUND' : 'সার্ভার ব্যস্ত, একটু পরে চেষ্টা করুন।', 'error');
+    }
+  } catch (e) {
+    btn.innerHTML = idle;
+    showToast('সমস্যা', 'আবার চেষ্টা করুন।', 'error');
+  } finally { btn.disabled = false; }
+};
