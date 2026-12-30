@@ -58,7 +58,8 @@ checkPlayerName = async function () {
         const data = await res.json();
         const name = data.nickname || data.name || data.username || data.AccountName;
         if (input.value.trim() !== uid) btn.innerHTML = idle;
-        else if (name) btn.textContent = '✅ ' + name;
+        else if (data.name) { btn.innerHTML = '<i class="fa-solid fa-check-circle text-emerald-400"></i> <span></span>';
+  btn.querySelector('span').textContent = data.name; }
         else { btn.innerHTML = idle; showToast('ফলাফল', 'PLAYER NOT FOUND', 'error'); }
     } catch (e) {
         btn.innerHTML = idle;
