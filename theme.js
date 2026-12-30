@@ -438,7 +438,7 @@ html:has(#sx-pay[style*="block"]),html:has(#sx-pay[style*="block"]) body{overflo
 #sx-pay #sx-trx::placeholder{color:#a3b0c2;-webkit-text-fill-color:#a3b0c2;font-weight:400;opacity:1}
 #sx-head{height:52px;width:160px;object-fit:cover}
 #sx-slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:16px;scrollbar-width:none}
-#sx-slides>a{flex:0 0 100%;scroll-snap-align:start;aspect-ratio:2.1/1}
+#sx-slides>a{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;aspect-ratio:2.1/1}
 #sx-slides img{width:100%;height:100%;object-fit:cover;border-radius:0!important}
 #sx-dots{display:flex;gap:8px;justify-content:center;margin:8px 0}
 #sx-dots i{width:20px;height:5px;border-radius:3px;background:#cbd5e1}
@@ -468,19 +468,23 @@ css.textContent += `
 #sx-dial{position:fixed;right:16px;bottom:140px;z-index:46;display:flex;flex-direction:column;gap:12px;align-items:flex-end}
 #sx-dial a{display:flex;align-items:center;gap:8px;animation:sx-in .25s ease}
 #sx-dial span{background:#fff;color:#0f172a;font-weight:700;font-size:12px;padding:5px 10px;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.15)}
-#sx-dial i{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;box-shadow:0 6px 14px rgba(0,0,0,.2)}
+#sx-dial i{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;box-shadow:0 6px 14px rgba(0,0,0,.2)}
 body:has(#sx-pay[style*="block"])>*:not(#sx-pay):not(#toast-modal){visibility:hidden!important}
 html:has(#sx-pay[style*="block"]){background:#f1f6fe}
 `;
 const floating = document.querySelector('a.fixed[href*="t.me"]');
-const floatIcon = open => { if (floating) floating.innerHTML = `<i class="fa-solid fa-${open ? 'xmark' : 'headset'} text-xl"></i>`; };
+const floatIcon = open => {
+  const icon = floating?.querySelector('i');
+  if (icon) icon.className = `fa-solid fa-${open ? 'xmark' : 'headset'} text-xl`;
+  else if (floating) floating.innerHTML = '<i class="fa-solid fa-headset text-xl"></i>';
+};
 function closeDial() { document.getElementById('sx-dial')?.remove(); floatIcon(false); }
 function support() {
   if (document.getElementById('sx-dial')) return closeDial();
-  const list = [['tg','Telegram','fa-brands fa-telegram','#229ED9'],['wa','WhatsApp','fa-brands fa-whatsapp','#25D366'],['fb','Facebook','fa-brands fa-facebook-f','#1877F2'],['grp','Join Group','fa-solid fa-users','#0f766e']].filter(x => web(val(x[0])));
+  const list = [['tg','Telegram','fa-brands fa-telegram','#229ED9'],['wa','WhatsApp','fa-brands fa-whatsapp','#25D366'],['fb','Messenger','fa-brands fa-facebook-messenger','#0084FF'],['grp','Join Group','fa-solid fa-users','#0f766e']].filter(x => web(val(x[0])));
   const dial = document.createElement('div');
   dial.id = 'sx-dial';
-  dial.innerHTML = list.map(x => `<a href="${esc(val(x[0]))}" target="_blank" rel="noopener"><span>${x[1]}</span><i class="${x[2]}" style="background:${x[3]}"></i></a>`).join('');
+  dial.innerHTML = list.map(x => `<a href="${esc(val(x[0]))}" target="_blank" rel="noopener" aria-label="${x[1]}"><i class="${x[2]}" style="background:${x[3]}"></i></a>`).join('');
   document.body.appendChild(dial);
   floatIcon(true);
 }
@@ -497,15 +501,31 @@ const slider = document.createElement('div');
 document.querySelector('.sx-notice')?.after(slider);
 if (oldBanner) oldBanner.style.display = 'none';
 function drawBrand() {
-  const items = [['b1','l1'],['b2','l2']].filter(p => val(p[0]));
+  const items = [['b1','l1'],['b2','l2'],['b3','l3']].filter(p => val(p[0]));
   const key = JSON.stringify([items.map(p => [val(p[0]), val(p[1])]), val('header')]);
   if (slider.dataset.key === key) return;
   slider.dataset.key = key;
-  slider.innerHTML = `<div id="sx-slides">${items.map(p => `<a ${web(val(p[1])) ? `href="${esc(val(p[1]))}" target="_blank" rel="noopener"` : ''}><img src="${esc(val(p[0]))}" alt="banner"></a>`).join('')}</div>
+  const n = items.length;
+  const loop = n > 1 ? [items[n - 1], ...items, items[0]] : items; // দুই পাশে একটা করে নকল
+  slider.innerHTML = `<div id="sx-slides">${loop.map(p => `<a ${web(val(p[1])) ? `href="${esc(val(p[1]))}" target="_blank" rel="noopener"` : ''}><img src="${esc(val(p[0]))}" alt="banner"></a>`).join('')}</div>
   <div id="sx-dots">${items.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>
   <div class="sx-two">${[['SUPPORT','Telegram','fa-paper-plane','tg'],['GROUP','Join Group','fa-users','grp']].map(x => `<button data-k="${x[3]}"><i class="fa-solid ${x[2]} text-lg"></i><span><small>${x[0]}</small><br><b>${x[1]}</b></span></button>`).join('')}</div>`;
   const track = slider.querySelector('#sx-slides');
-  track.onscroll = () => { const n = Math.round(track.scrollLeft / track.clientWidth); slider.querySelectorAll('#sx-dots i').forEach((d, i) => d.classList.toggle('on', i === n)); };
+  let settle, placed = false;
+  const place = () => { if (!placed && n > 1 && track.clientWidth) { track.scrollLeft = track.clientWidth; placed = true; } };
+  new ResizeObserver(place).observe(track);
+  track.onscroll = () => {
+    const w = track.clientWidth;
+    if (!w || n < 2) return;
+    const at = Math.round(track.scrollLeft / w);
+    slider.querySelectorAll('#sx-dots i').forEach((d, i) => d.classList.toggle('on', i === (at - 1 + n) % n));
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      const i = Math.round(track.scrollLeft / w);
+      if (i === 0) track.scrollLeft = n * w;
+      else if (i === n + 1) track.scrollLeft = w;
+    }, 120);
+  };
   slider.querySelectorAll('[data-k]').forEach(b => b.onclick = () => window.open(web(val(b.dataset.k)) || val('tg'), '_blank'));
   const logo = document.getElementById('site-logo-img');
   if (logo) {
@@ -519,7 +539,7 @@ function drawBrand() {
 setInterval(() => {
   const t = document.getElementById('sx-slides');
   if (!t || !t.clientWidth || t.matches(':active')) return;
-  const next = (Math.round(t.scrollLeft / t.clientWidth) + 1) % t.children.length;
+  const next = Math.min(Math.round(t.scrollLeft / t.clientWidth) + 1, t.children.length - 1);
   t.scrollTo({ left: next * t.clientWidth, behavior: 'smooth' });
 }, 4000);
 const baseBrand = applyBranding;
@@ -528,7 +548,7 @@ applyBranding = function () { baseBrand(); drawBrand(); };
 // অ্যাডমিন: ব্র্যান্ডিং
 const tab = document.getElementById('adm-tab-branding');
 if (tab) tab.textContent = 'ব্র্যান্ডিং';
-const fields = [['header','হেডার ছবি',1],['b1','1st Banner ছবি',1],['l1','1st Banner-এ চাপলে যে লিংক খুলবে'],['b2','2nd Banner ছবি',1],['l2','2nd Banner-এ চাপলে যে লিংক খুলবে'],['tg','Telegram সাপোর্ট লিংক'],['grp','Join Group লিংক'],['wa','WhatsApp লিংক (https://wa.me/880...)'],['fb','Facebook লিংক'],['popImg','পপ-আপের ছবি',1],['popLink','পপ-আপে চাপলে যে লিংক খুলবে'],['popText','পপ-আপের লেখা',0,1]];
+const fields = [['header','হেডার ছবি',1],['b1','1st Banner ছবি',1],['l1','1st Banner-এ চাপলে যে লিংক খুলবে'],['b2','2nd Banner ছবি',1],['l2','2nd Banner-এ চাপলে যে লিংক খুলবে'],['b3','3rd Banner ছবি',1],['l3','3rd Banner-এ চাপলে যে লিংক খুলবে'],['tg','Telegram সাপোর্ট লিংক'],['grp','Join Group লিংক'],['wa','WhatsApp লিংক (https://wa.me/880...)'],['fb','Messenger লিংক (https://m.me/আপনার-পেজ)'],['popImg','পপ-আপের ছবি',1],['popLink','পপ-আপে চাপলে যে লিংক খুলবে'],['popText','পপ-আপের লেখা',0,1]];
 const panel = document.querySelector('button[onclick="adminSaveBranding()"]')?.parentElement;
 loadAdminBrandingInputs = function () {
   if (!panel) return;
@@ -632,17 +652,17 @@ Object.assign(DEF, { popImg:'https://i.ibb.co/cSyHtvSM/file-0000000007dc92119a60
 const fast = (u, w) => /^https?:\/\/(i\.ibb\.co|i\.postimg\.cc)\//.test(u) ? `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=${w}&output=webp&q=80` : u;
 function speed(img, w) {
   const original = img.getAttribute('src');
-  if (!original || fast(original, w) === original) return;
-  let timer, retried = false;
-  const fallback = () => { clearTimeout(timer); if (img.getAttribute('src') !== original) img.src = original; };
+  // আগে সামলানো ছবি আবার ধরা হবে না
+  if (!original || original.endsWith('#r') || original === img.dataset.orig || original === img.dataset.small || fast(original, w) === original) return;
+  img.dataset.orig = original;
+  img.dataset.small = fast(original, w);
+  let timer;
+  const fallback = () => { clearTimeout(timer); img.onerror = () => { img.onerror = null; setTimeout(() => { img.src = original + '#r'; }, 3000); }; img.src = original; };
   img.onload = () => clearTimeout(timer);
-  img.onerror = () => {
-    if (img.getAttribute('src') !== original) return fallback();
-    if (!retried) { retried = true; setTimeout(() => { img.src = ''; img.src = original; }, 3000); }
-  };
+  img.onerror = fallback;
   img.loading = 'eager';
-  img.src = fast(original, w);
-  timer = setTimeout(() => { if (!img.complete) fallback(); }, 5000); // ৫ সেকেন্ডে না এলে আসল লিংক
+  img.src = img.dataset.small;
+  timer = setTimeout(() => { if (!img.complete) fallback(); }, 7000);
 }
 const speedAll = () => {
   document.querySelectorAll('#sx-slides img').forEach(i => speed(i, 900));
@@ -654,7 +674,8 @@ new MutationObserver(speedAll).observe(document.body, { childList:true, subtree:
 speedAll();
 
 // বিজ্ঞাপন পপ-আপ (প্রতিবার সাইটে ঢুকলে একবার)
-const popSeen = () => { try { return sessionStorage.getItem('sx-pop-seen'); } catch (e) { return false; } };
+// রিফ্রেশ বা ফিরে আসলে লুকানো থাকবে, নতুন করে ঢুকলে আবার দেখাবে
+const popSeen = () => { try { const nav = performance.getEntriesByType('navigation')[0]; return sessionStorage.getItem('sx-pop-seen') === '1' && !!nav && nav.type !== 'navigate'; } catch (e) { return false; } };
 function dismissPop() { try { sessionStorage.setItem('sx-pop-seen', '1'); } catch (e) {} document.getElementById('sx-pop')?.remove(); }
 function popup() {
   const image = web(val('popImg'));
@@ -668,8 +689,7 @@ function popup() {
   pop.querySelector('button').onclick = dismissPop;
   pop.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setTimeout(dismissPop, 0)));
 }
-let tries = 0;
-const wait = setInterval(() => { if (cloudReady || ++tries > 15) { clearInterval(wait); popup(); } }, 200);
+popup(); // ফোনে সেভ থাকা ব্র্যান্ডিং দিয়ে সাথে সাথে
 
 // অ্যাডমিন: প্যাকেজ/ক্যাটাগরি সার্চ
 const list = document.getElementById('adm-categories-list');
