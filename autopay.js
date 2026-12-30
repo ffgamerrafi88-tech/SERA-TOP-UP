@@ -40,3 +40,31 @@ submitOrder = function () {
     }
     return orderBeforeBalanceCheck.apply(this, arguments);
 };
+// UID চেকার: সময়সীমা আছে, ভুয়া নাম দেখাবে না
+checkPlayerName = async function () {
+    const input = document.getElementById('player-id-input');
+    const btn = document.getElementById('check-player-btn');
+    const uid = input.value.trim();
+    if (!uid) return showToast('সতর্কতা', 'দয়া করে প্লেয়ার আইডি কোড লিখুন!', 'error');
+
+    const idle = '<i class="fa-solid fa-magnifying-glass"></i> প্লেয়ারের নাম চেক করতে ক্লিক করুন';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
+    btn.disabled = true;
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 60000);
+    try {
+        const res = await fetch('https://auraffxserverinfocheckerapi.onrender.com/api/player?uid=' + encodeURIComponent(uid), { signal: stop.signal });
+        if (!res.ok && res.status !== 404) throw new Error(res.status);
+        const data = await res.json();
+        const name = data.nickname || data.name || data.username || data.AccountName;
+        if (input.value.trim() !== uid) btn.innerHTML = idle;
+        else if (name) btn.textContent = '✅ ' + name;
+        else { btn.innerHTML = idle; showToast('ফলাফল', 'PLAYER NOT FOUND', 'error'); }
+    } catch (e) {
+        btn.innerHTML = idle;
+        showToast('সার্ভার ব্যস্ত', 'নাম চেক করা গেল না, ১ মিনিট পর আবার চেষ্টা করুন।', 'error');
+    } finally {
+        clearTimeout(timer);
+        btn.disabled = false;
+    }
+};
