@@ -21,6 +21,7 @@ module.exports = async (req, res) => {
   if (type === 'order') {
     const key = Object.keys(store.packages || {}).find(k => decode(k) === category);
     item = key && list(store.packages[key].packages).find(p => p.name === pack);
+    if (item?.out) return fail('এই প্যাকেজটি স্টকে নেই।');
     if (!item || !/^\d{5,15}$/.test(String(playerId || ''))) return fail('প্যাকেজ বা Player ID ঠিক নেই।');
     need = Number(item.price);
   }
@@ -34,7 +35,7 @@ module.exports = async (req, res) => {
     if (!s) return s;
     problem = s.used ? 'এই TrxID আগেই ব্যবহার হয়েছে।'
       : Date.now() - s.at > 48 * 3600 * 1000 ? 'এই TrxID-র মেয়াদ শেষ। সাপোর্টে যোগাযোগ করুন।'
-      : s.amount < need ? `আপনি ৳${s.amount} পাঠিয়েছেন, লাগবে ৳${need}।` : '';
+      : s.amount !== need ? `আপনি ৳${s.amount} পাঠিয়েছেন, লাগবে ৳${need}।` : '';
     return problem ? undefined : { ...s, used: true, by: email };
   });
   if (!claim.committed || !claim.snapshot.val()) return fail(problem || 'আবার চেষ্টা করুন।');
