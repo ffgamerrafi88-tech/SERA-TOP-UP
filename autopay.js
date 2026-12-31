@@ -2,7 +2,11 @@
 (function () {
 const css = document.createElement('style');
 css.textContent = `
-.sx-tst{position:fixed;top:14px;right:10px;z-index:90;max-width:78%;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:6px;color:#fff;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:sx-slide .2s ease}
+.sx-tst{position:fixed;top:10px;right:11px;z-index:90;visibility:visible!important;width:270px;max-width:80vw;display:flex;align-items:center;gap:13px;padding:11px 14px;border-radius:3px;background:rgba(193,62,58,.88);color:#fff;font:500 16px/1.4 'Hind Siliguri',sans-serif;box-shadow:0 3px 14px rgba(0,0,0,.25);animation:sx-slide .2s ease}
+.sx-tst svg{flex:none}
+.sx-tst.ok{background:rgba(34,170,80,.92)}
+#sx-ok{visibility:visible!important}
+#sx-ok *{visibility:visible!important}
 @keyframes sx-slide{from{transform:translateX(110%)}}
 #sx-ok{position:fixed;inset:0;z-index:80;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
 #sx-ok button{background:#0f766e;color:#fff;border-radius:8px;padding:13px 40px;font-weight:700}
@@ -14,9 +18,10 @@ document.head.appendChild(css);
 function toast(text, ok) {
   document.querySelector('.sx-tst')?.remove();
   const t = document.createElement('div');
-  t.className = 'sx-tst';
-  t.style.background = ok ? '#22c55e' : '#c0262d';
-  t.innerHTML = `<i class="fa-solid fa-${ok ? 'check' : 'shield-halved'} text-lg"></i><span></span>`;
+  t.className = ok ? 'sx-tst ok' : 'sx-tst';
+  t.style.setProperty('visibility', 'visible', 'important'); // পেমেন্ট পেজের লুকানোর নিয়ম যেন না ধরে
+  const mark = ok ? '<path d="M11 18l6 6 11-12" fill="none" stroke="#22aa50" stroke-width="4"/>' : '<path d="M18 9h4l-.8 14h-2.400z" fill="#c13e3a"/><circle cx="20" cy="28" r="2.600" fill="#c13e3a"/>';
+  t.innerHTML = `<svg width="30" height="34" viewBox="0 0 40 44"><path d="M20 2C14 6 8 7 3 7c0 17 4 28 17 35C33 35 37 24 37 7c-5 0-11-1-17-5z" fill="#fff"/>${mark}</svg><span></span>`;
   t.querySelector('span').textContent = text;
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 4000);
@@ -25,6 +30,7 @@ function toast(text, ok) {
 function successPage(adding) {
   const page = document.createElement('div');
   page.id = 'sx-ok';
+  page.style.setProperty('visibility', 'visible', 'important');
   page.innerHTML = `<svg width="100" height="100" viewBox="0 0 100 100" fill="none" stroke="#22c55e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="44"/><path d="M30 52l15 15 27-32"/></svg>
   <b style="font-size:26px">পেমেন্ট সফল হয়েছে</b><span style="color:#64748b">অভিনন্দন, আপনার পেমেন্ট সফল হয়েছে।</span><button>অর্ডার পেজে ফিরে যান</button>`;
   document.body.appendChild(page);
@@ -84,13 +90,35 @@ submitOrder = function () {
 
 // UID চেকার: আগে ফ্রি API (৫ সেকেন্ড), না পেলে Games Kinbo
 const IDLE = '<i class="fa-solid fa-magnifying-glass"></i> আপনার গেম আইডির নাম চেক করুন';
+const AURA = 'https://auraffxserverinfocheckerapi.onrender.com/api/player?uid=';
+const wake = () => { if (!document.hidden) fetch(AURA + '8674177274').catch(() => {}); };
+wake(); // সার্চের আগেই ফ্রি সার্ভারটা জাগিয়ে রাখা
+setInterval(wake, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', wake);
+
 async function mainName(uid) {
-  try {
-    const r = await fetch('https://auraffxserverinfocheckerapi.onrender.com/api/player?uid=' + encodeURIComponent(uid), { signal: AbortSignal.timeout(5000) });
-    if (!r.ok) return null;
-    const d = await r.json();
-    return d.nickname || d.name || d.username || d.AccountName || null;
-  } catch (e) { return null; }
+  const r = await fetch(AURA + encodeURIComponent(uid), { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json();
+  const name = d.nickname || d.name || d.username || d.AccountName;
+  if (!name) throw new Error('no name');
+  return name;
+}
+// ফ্রি API ব্যর্থ হলে সাথে সাথে, আর দেরি করলে ৩ সেকেন্ডে ব্যাকআপ; যেটা আগে নাম দেবে সেটাই
+function findName(uid) {
+  let error = 'busy';
+  const first = mainName(uid);
+  const second = new Promise(start => { setTimeout(start, 3000); first.catch(start); }).then(async () => {
+    let done = false;
+    first.then(() => { done = true; }, () => {});
+    await null;
+    if (done) throw new Error('skip');
+    const d = await (await fetch('/api/player?uid=' + encodeURIComponent(uid), { signal: AbortSignal.timeout(10000) })).json();
+    if (d.name) return d.name;
+    error = d.error;
+    throw new Error(d.error);
+  });
+  return Promise.any([first, second]).then(name => ({ name }), () => ({ error }));
 }
 checkPlayerName = async function () {
   const input = document.getElementById('player-id-input');
@@ -100,11 +128,9 @@ checkPlayerName = async function () {
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
   btn.disabled = true;
   try {
-    let name = await mainName(uid), error = '';
-    if (!name) {
-      const d = await (await fetch('/api/player?uid=' + encodeURIComponent(uid), { signal: AbortSignal.timeout(20000) })).json();
-      name = d.name; error = d.error;
-    }
+    const saved = localStorage.getItem('uid:' + uid);
+    const { name, error } = saved ? { name: saved } : await findName(uid);
+    if (name) { try { localStorage.setItem('uid:' + uid, name); } catch (e) {} }
     if (input.value.trim() !== uid) btn.innerHTML = IDLE;
     else if (name) {
       btn.innerHTML = '<i class="fa-solid fa-check-circle text-emerald-400"></i> <span></span>';
