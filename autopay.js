@@ -203,3 +203,30 @@ function tidy() {
 new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true });
 tidy();
 })();
+// নোটিশ, UID বাটনের লেখা, অ্যাডমিন অর্ডারের তারিখ
+(function () {
+    const css = document.createElement('style');
+    css.textContent = `
+    @keyframes sx-run{from{transform:translateX(35vw)}to{transform:translateX(-100%)}}
+    .sx-notice span{animation-duration:18s!important}
+    #check-player-btn,#check-player-btn span{font-size:16px!important}
+    `;
+    document.head.appendChild(css);
+
+    // মাস/দিন/বছর -> দিন/মাস/বছর
+    const done = new WeakSet();
+    const fixDates = () => {
+        const area = document.getElementById('view-admin');
+        if (!area) return;
+        const walk = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
+        let n;
+        while ((n = walk.nextNode())) {
+            if (done.has(n) || !/\d{1,2}\/\d{1,2}\/\d{4},/.test(n.nodeValue)) continue;
+            done.add(n);
+            n.nodeValue = n.nodeValue.replace(/(\d{1,2})\/(\d{1,2})\/(\d{4}),/,
+                (all, m, d, y) => `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y},`);
+        }
+    };
+    new MutationObserver(fixDates).observe(document.body, { childList: true, subtree: true });
+    fixDates();
+})();
