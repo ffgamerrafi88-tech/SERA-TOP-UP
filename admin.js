@@ -370,3 +370,39 @@ adminSearchUser = function () {
         if (!box.classList.contains('hidden')) adminSearchUser();
     };
 });
+// অ্যাডমিন লগইন আলাদা, কাস্টমার লগইন থাকবে
+openAdminAuth = function () {
+    const adminApp = firebase.apps.find(a => a.name === 'admin') || firebase.initializeApp(firebaseConfig, 'admin');
+    const auth = adminApp.auth();
+
+    const box = document.createElement('div');
+    box.className = 'fixed inset-0 bg-black/60 flex items-center justify-center p-5';
+    box.style.zIndex = 60;
+    box.innerHTML = `<div class="bg-white rounded-2xl p-5 w-full max-w-sm space-y-3">
+        <b class="text-lg">অ্যাডমিন লগইন</b>
+        <input type="email" placeholder="ইমেইল" class="w-full border rounded-xl p-3">
+        <input type="password" placeholder="পাসওয়ার্ড" class="w-full border rounded-xl p-3">
+        <button data-ok class="w-full bg-slate-900 text-white rounded-xl p-3 font-bold">লগইন</button>
+        <button data-no class="w-full p-2">বাতিল</button></div>`;
+    const open = () => { box.remove(); showAdminPanel(); };
+
+    // এই ট্যাবে আগে ঢোকা থাকলে আবার পাসওয়ার্ড লাগবে না
+    if (auth.currentUser && auth.currentUser.uid === ADMIN_UID) return open();
+
+    document.body.appendChild(box);
+    box.querySelector('[data-no]').onclick = () => box.remove();
+    box.querySelector('[data-ok]').onclick = async () => {
+        const [email, pass] = box.querySelectorAll('input');
+        try {
+            await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+            const result = await auth.signInWithEmailAndPassword(email.value.trim(), pass.value);
+            if (result.user.uid !== ADMIN_UID) {
+                await auth.signOut();
+                return alert('এটা অ্যাডমিন অ্যাকাউন্ট নয়।');
+            }
+            open();
+        } catch (e) {
+            alert('ইমেইল বা পাসওয়ার্ড ভুল।');
+        }
+    };
+};
