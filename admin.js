@@ -1,14 +1,47 @@
 /* Admin Panel Functions */
+const ADMIN_UID = 'qs6HvAE4ewUH4WZOFgHvr7C84oO2';
+
+function showAdminPanel() {
+    loadAdminBrandingInputs();
+    renderAdminCategories();
+    loadAdminPaymentInputs();
+    renderAdminUsersList();
+    renderAdminOrdersList();
+    navTo('admin', true);
+}
+
 function openAdminAuth() {
-    const pass = prompt("অ্যাডমিন পাসওয়ার্ড দিন:");
-    if (pass === "Stp26GR") {
-        loadAdminBrandingInputs();
-        renderAdminCategories();
-        loadAdminPaymentInputs();
-        renderAdminUsersList();
-        renderAdminOrdersList();
-        navTo('admin', true);
-    } else if (pass !== null) alert("ভুল পাসওয়ার্ড!");
+    const user = firebase.auth().currentUser;
+    if (user && user.uid === ADMIN_UID) return showAdminPanel();
+
+    const box = document.createElement('div');
+    box.className = 'fixed inset-0 bg-black/60 flex items-center justify-center p-5';
+    box.style.zIndex = 60;
+    box.innerHTML = `<div class="bg-white rounded-2xl p-5 w-full max-w-sm space-y-3">
+        <b class="text-lg">অ্যাডমিন লগইন</b>
+        <input type="email" placeholder="ইমেইল" class="w-full border rounded-xl p-3">
+        <input type="password" placeholder="পাসওয়ার্ড" class="w-full border rounded-xl p-3">
+        <button data-ok class="w-full bg-slate-900 text-white rounded-xl p-3 font-bold">লগইন</button>
+        <button data-no class="w-full p-2">বাতিল</button></div>`;
+    document.body.appendChild(box);
+    box.querySelector('[data-no]').onclick = () => box.remove();
+    box.querySelector('[data-ok]').onclick = async () => {
+        const [email, pass] = box.querySelectorAll('input');
+        try {
+            await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
+            const result = await firebase.auth().signInWithEmailAndPassword(email.value.trim(), pass.value);
+            if (result.user.uid !== ADMIN_UID) {
+                await firebase.auth().signOut();
+                return alert('এটা অ্যাডমিন অ্যাকাউন্ট নয়।');
+            }
+            currentUser = null;
+            localStorage.removeItem('sera_topup_user');
+            box.remove();
+            showAdminPanel();
+        } catch (e) {
+            alert('ইমেইল বা পাসওয়ার্ড ভুল।');
+        }
+    };
 }
 
 function switchAdminTab(tabName) {
